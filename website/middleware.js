@@ -1,0 +1,164 @@
+// Server part of Picasso's Aquarium (runs on Vercel).
+//   POST /api/kofi    <- Ko-fi sends a notice here after each payment
+//   GET  /api/totals  -> the website reads the money raised per wish
+//   POST /api/presence <- each open page says "I'm here" every 30 s; returns how many pages are open
+//                         (only a random tab id and a time are kept, for about 2 minutes)
+// Needs these settings in Vercel (Project > Settings > Environment Variables):
+//   KOFI_VERIFICATION_TOKEN  from Ko-fi > More > API > Webhooks > Advanced
+//   KV_REST_API_URL / KV_REST_API_TOKEN  added automatically by the Upstash Redis store
+// No names, emails or messages are stored. Only totals per wish.
+
+import chatApi from './chat-api.js';
+
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence'] };
+
+// Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
+const WISHES = {
+  hammock: ['hammock', 'leaf'], food: ['food', 'pellet'], floaters: ['floating plant', 'floater'],
+  cave: ['cave', 'hide'], treats: ['treat', 'bloodworm', 'brine', 'frozen'],
+  mount: ['camera stand', 'stand', 'mount', 'cable'], cooling: ['cooling', 'cooling case', 'pi case', 'fan'],
+  domain: ['domain', 'web address', 'website'], plants: ['live plant', 'plants', 'plant'],
+  filter: ['filter', 'sponge'], heater: ['heater'], camera: ['camera', 'pi camera']
+};
+// Ko-fi Shop item codes -> wish id (filled in once shop items exist), e.g. { 'a1b2c3d4e5': 'heater' }
+const SHOP_CODES = {
+  '106e594243': 'hammock', '41cf37109c': 'food', '0e79040ab1': 'floaters', 'e200274662': 'cave',
+  'beae871325': 'treats', 'b1a7e9f2c6': 'mount', '10df9f8ed3': 'cooling', 'bd84d62c22': 'domain',
+  '48f0feb43d': 'plants', '69ec44e702': 'filter', '9add3159fd': 'heater', '0ed7a61b98': 'camera'
+};
+
+const json = (v, status = 200, extra = {}) => new Response(JSON.stringify(v), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra }
+});
+
+function store() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  return async (commands) => {
+    const r = await fetch(url.replace(/\/$/, '') + '/pipeline', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(commands)
+    });
+    if (!r.ok) throw new Error('store error');
+    return r.json();
+  };
+}
+
+function matchWish(text) {
+  const t = (text || '').toLowerCase();
+  if (!t) return null;
+  let best = null, bestLen = 0;
+  for (const [id, words] of Object.entries(WISHES)) {
+    for (const w of words) {
+      if (t.includes(w) && w.length > bestLen) { best = id; bestLen = w.length; }
+    }
+  }
+  return best;
+}
+
+async function totals() {
+  const run = store();
+  if (!run) return json({ totals: {}, ready: false }, 200, { 'Cache-Control': 'no-store' });
+  try {
+    const ids = Object.keys(WISHES);
+    const out = await run([['MGET', ...ids.map((id) => 'wish:' + id), 'wish:_general']]);
+    const vals = out[0].result || [];
+    const result = {};
+    ids.forEach((id, i) => { const n = parseFloat(vals[i]); if (n > 0) result[id] = Math.round(n * 100) / 100; });
+    const general = parseFloat(vals[ids.length]) || 0;
+    return json({ totals: result, general, ready: true }, 200, { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' });
+  } catch (e) {
+    return json({ totals: {}, ready: false }, 200, { 'Cache-Control': 'no-store' });
+  }
+}
+
+async function kofi(request) {
+  const expected = process.env.KOFI_VERIFICATION_TOKEN;
+  const run = store();
+  if (!expected || !run) return new Response('Not set up yet', { status: 503 });
+  if (Number(request.headers.get('content-length') || 0) > 20000) return new Response('Too large', { status: 413 });
+
+  let data;
+  try {
+    const form = await request.formData();
+    data = JSON.parse(String(form.get('data') || ''));
+  } catch (e) {
+    return new Response('Bad request', { status: 400 });
+  }
+  if (!data || data.verification_token !== expected) return new Response('Unauthorized', { status: 401 });
+
+  const amount = parseFloat(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) return new Response('OK');
+  if (data.currency && String(data.currency).toUpperCase() !== 'CAD') {
+    // Only Canadian dollars are added to the wishes. Others are kept as a simple count.
+    await run([['INCR', 'kofi:other_currency']]);
+    return new Response('OK');
+  }
+
+  // Count each payment once, even if Ko-fi sends it again.
+  const txid = String(data.kofi_transaction_id || data.message_id || '').slice(0, 80);
+  if (txid) {
+    const seen = await run([['SET', 'kofi:seen:' + txid, '1', 'NX', 'EX', String(60 * 60 * 24 * 90)]]);
+    if (seen[0].result !== 'OK') return new Response('OK');
+  }
+
+  let wish = null;
+  if (Array.isArray(data.shop_items)) {
+    for (const item of data.shop_items) {
+      if (item && SHOP_CODES[item.direct_link_code]) { wish = SHOP_CODES[item.direct_link_code]; break; }
+    }
+  }
+  if (!wish) wish = matchWish(data.message);
+
+  await run([['INCRBYFLOAT', 'wish:' + (wish || '_general'), amount.toFixed(2)]]);
+  return new Response('OK');
+}
+
+// How many pages are open right now. A page counts if it checked in during the last 2.5 minutes (background tabs check in less often).
+const PRESENCE_KEY = 'presence:here';
+async function presence(request) {
+  const run = store();
+  if (!run) return json({ here: 0 }, 503);
+  let data;
+  try {
+    const raw = await request.text();
+    if (raw.length > 200) return json({ error: 'too_large' }, 413);
+    data = JSON.parse(raw);
+  } catch { return json({ error: 'bad_request' }, 400); }
+  const id = typeof data?.id === 'string' && /^[a-z0-9]{12,32}$/.test(data.id) ? data.id : null;
+  if (!id) return json({ error: 'bad_request' }, 400);
+  const now = Date.now();
+  try {
+    if (data.leave) { await run([['ZREM', PRESENCE_KEY, id]]); return json({ ok: true }); }
+    const out = await run([
+      ['ZADD', PRESENCE_KEY, now, id],
+      ['ZREMRANGEBYSCORE', PRESENCE_KEY, '-inf', now - 150000],
+      ['ZCARD', PRESENCE_KEY],
+      ['EXPIRE', PRESENCE_KEY, 600]
+    ]);
+    const here = Number(out?.[2]?.result) || 1;
+    return json({ here }, 200, { 'Cache-Control': 'no-store' });
+  } catch { return json({ here: 0 }, 503); }
+}
+
+// Quick read of the count (1 small database command), used every 10 s while the page is visible.
+async function presenceCount() {
+  const run = store();
+  if (!run) return json({ here: 0 }, 503);
+  try {
+    const out = await run([['ZCOUNT', PRESENCE_KEY, Date.now() - 150000, '+inf']]);
+    return json({ here: Number(out?.[0]?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
+  } catch { return json({ here: 0 }, 503); }
+}
+
+export default async function middleware(request) {
+  const path = new URL(request.url).pathname;
+  if (path === '/api/totals' && request.method === 'GET') return totals();
+  if (path === '/api/kofi' && request.method === 'POST') return kofi(request);
+  if (path === '/api/chat') return chatApi.fetch(request);
+  if (path === '/api/presence' && request.method === 'POST') return presence(request);
+  if (path === '/api/presence' && request.method === 'GET') return presenceCount();
+  return new Response('Not found', { status: 404 });
+}
