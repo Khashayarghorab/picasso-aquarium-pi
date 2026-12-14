@@ -21,7 +21,7 @@ Visitors can watch Picasso, mix calm sounds, use a focus timer, chat with Picass
 
 ![How the camera, Raspberry Pi and website work together](docs/hardware.jpg)
 
-A small home-made camera watches Picasso's tank through the glass. The camera case and stand are 3D printed. A Raspberry Pi turns the picture into a live video, and the website shows it. Setup steps are in [`youtube-stream/SETUP.md`](youtube-stream/SETUP.md).
+A small camera on a 3D-printed stand watches Picasso's tank through the glass. A Raspberry Pi turns the picture into a live video, and the website shows it. Setup steps are in [`youtube-stream/SETUP.md`](youtube-stream/SETUP.md).
 
 ## Website features
 
