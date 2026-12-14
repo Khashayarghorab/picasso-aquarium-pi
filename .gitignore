@@ -1,0 +1,13 @@
+# secrets and local data
+.env
+.env.*
+!*.env.example
+*.sqlite3
+__pycache__/
+*.pyc
+tmp/
+.vercel/
+node_modules/
+
+# paid Ko-fi wallpapers stay private
+ko-fi-shop/
