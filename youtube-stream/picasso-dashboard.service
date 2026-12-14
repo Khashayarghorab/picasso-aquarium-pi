@@ -1,0 +1,13 @@
+[Unit]
+Description=Picasso private dashboard (care log, no camera)
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/aquarium
+ExecStart=/usr/bin/python3 /home/pi/aquarium/aquarium_pro.py --no-camera
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

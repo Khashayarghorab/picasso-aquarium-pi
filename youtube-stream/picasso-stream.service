@@ -1,0 +1,15 @@
+[Unit]
+Description=Picasso YouTube live stream
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+EnvironmentFile=/etc/picasso-stream.env
+WorkingDirectory=/home/pi/aquarium
+ExecStart=/bin/bash /home/pi/aquarium/youtube-stream/stream_youtube.sh
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
