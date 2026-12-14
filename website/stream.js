@@ -1,7 +1,7 @@
 // ===== Turn on the live stream here =====
 // Paste your YouTube channel ID between the quotes (it starts with "UC").
 // Leave it empty until your stream is ready.
-const YOUTUBE_CHANNEL_ID = '';
+const YOUTUBE_CHANNEL_ID = 'UCK4IvVzf6iu9TspxbF5R15g';
 // =========================================
 
 const frame = document.getElementById('stream-frame');
