@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f6476">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Picasso">
   <title>Picasso's Aquarium</title>
   <meta name="description" content="Watch Picasso the betta fish, mix calm sounds, use a focus timer, and help his little world grow.">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
@@ -61,7 +64,7 @@
         </div>
       </div>
       <div class="camera-caption"><div><span class="caption-overline">THE AQUARIUM, RIGHT NOW</span><strong>Picasso’s corner</strong><p id="camera-status" role="status">Loading…</p></div>
-        <span class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+        <div class="snack-box"><button type="button" id="snack-btn" class="snack-btn"><span aria-hidden="true">🍤</span> Give Picasso a snack</button><span id="snack-count" class="snack-count" role="status"></span></div></div>
     </section>
 
     <section class="focus-card" id="focus" aria-labelledby="focus-title">
@@ -123,7 +126,9 @@
               </div>
               <p id="timer-note" class="timer-note" role="status">Write your task, then press Start.</p>
               <p id="sessions-today" class="small-note"></p>
+              <p id="focus-history" class="focus-history" hidden></p>
               <p class="here-now" id="here-now" hidden><i aria-hidden="true"></i><span id="here-text"></span></p>
+              <p class="here-now community" id="community-focus" hidden><span aria-hidden="true">⏱</span><span id="community-text"></span></p>
             </div>
           </div>
         </div>
@@ -160,8 +165,9 @@
         </ul>
       </div>
     </section>
-    <footer><span>© Picasso’s Aquarium</span><span>Gifts are optional. Picasso’s everyday care is always covered.</span></footer>
+    <footer><span>© Picasso’s Aquarium <button type="button" id="install-btn" class="install-btn" hidden>Install as app</button></span><span>Gifts are optional. Picasso’s everyday care is always covered.</span></footer>
   </main>
+  <div class="night-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="seabed" aria-hidden="true">
       <svg viewBox="0 0 1200 150" preserveAspectRatio="none">
         <path d="M0 70 C150 40 300 85 450 62 C600 40 750 80 900 58 C1020 42 1110 70 1200 55 L1200 150 L0 150Z" fill="#b59d68" opacity=".35"/>
@@ -199,6 +205,7 @@
   <script src="wishlist.js" defer></script>
   <script src="roam.js" defer></script>
   <script src="presence.js" defer></script>
+  <script src="features.js" defer></script>
   <script src="motivate.js" defer></script>
   <script src="chat.js" defer></script>
 </body>

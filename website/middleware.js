@@ -1,6 +1,8 @@
 // Server part of Picasso's Aquarium (runs on Vercel).
 //   POST /api/kofi    <- Ko-fi sends a notice here after each payment
 //   GET  /api/totals  -> the website reads the money raised per wish
+//   GET/POST /api/focus  -> minutes people focused with Picasso today (all visitors together)
+//   GET/POST /api/snack  -> pretend snacks visitors gave the cartoon Picasso today
 //   POST /api/presence <- each open page says "I'm here" every 30 s; returns how many pages are open
 //                         (only a random tab id and a time are kept, for about 2 minutes)
 // Needs these settings in Vercel (Project > Settings > Environment Variables):
@@ -10,7 +12,7 @@
 
 import chatApi from './chat-api.js';
 
-export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence'] };
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack'] };
 
 // Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
 const WISHES = {
@@ -153,6 +155,69 @@ async function presenceCount() {
   } catch { return json({ here: 0 }, 503); }
 }
 
+// "Today" in Picasso's home town (Calgary), so the day resets at his midnight.
+function picassoDay() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date());
+}
+// A short one-way code for the visitor's network, only used for the daily limits. It can't be turned back into an address.
+async function visitorCode(request, day) {
+  const ip = request.headers.get('x-vercel-forwarded-for') || request.headers.get('x-forwarded-for') || 'unknown';
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('picasso:' + day + ':' + ip));
+  return [...new Uint8Array(hash)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function readBody(request) {
+  const raw = await request.text();
+  if (raw.length > 200) return null;
+  try { return raw ? JSON.parse(raw) : {}; } catch { return null; }
+}
+
+// Community focus counter. A finished session adds 25 or 50 minutes. Each network can add at most 30 sessions a day.
+async function focusApi(request) {
+  const run = store();
+  if (!run) return json({ minutes: 0 }, 503);
+  const day = picassoDay(), key = 'focus:' + day;
+  try {
+    if (request.method === 'POST') {
+      const data = await readBody(request);
+      const minutes = Number(data?.minutes);
+      if (![25, 50].includes(minutes)) return json({ error: 'bad_request' }, 400);
+      const limitKey = 'focus-limit:' + day + ':' + await visitorCode(request, day);
+      const [count] = await run([['INCR', limitKey], ['EXPIRE', limitKey, 172800]]);
+      if (Number(count?.result) > 30) {
+        const [now] = await run([['GET', key]]);
+        return json({ minutes: Number(now?.result) || 0 }, 429);
+      }
+      const out = await run([['INCRBY', key, minutes], ['EXPIRE', key, 259200]]);
+      return json({ minutes: Number(out?.[0]?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
+    }
+    if (request.method !== 'GET') return json({ error: 'method' }, 405);
+    const [now] = await run([['GET', key]]);
+    return json({ minutes: Number(now?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
+  } catch { return json({ minutes: 0 }, 503); }
+}
+
+// Pretend snacks for the cartoon fish. The browser allows one a day; each network can add at most 5 a day.
+async function snackApi(request) {
+  const run = store();
+  if (!run) return json({ snacks: 0 }, 503);
+  const day = picassoDay(), key = 'snacks:' + day;
+  try {
+    if (request.method === 'POST') {
+      const limitKey = 'snack-limit:' + day + ':' + await visitorCode(request, day);
+      const [count] = await run([['INCR', limitKey], ['EXPIRE', limitKey, 172800]]);
+      if (Number(count?.result) > 5) {
+        const [now] = await run([['GET', key]]);
+        return json({ snacks: Number(now?.result) || 0, limit: true }, 429);
+      }
+      const out = await run([['INCR', key], ['EXPIRE', key, 259200]]);
+      return json({ snacks: Number(out?.[0]?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
+    }
+    if (request.method !== 'GET') return json({ error: 'method' }, 405);
+    const [now] = await run([['GET', key]]);
+    return json({ snacks: Number(now?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
+  } catch { return json({ snacks: 0 }, 503); }
+}
+
 export default async function middleware(request) {
   const path = new URL(request.url).pathname;
   if (path === '/api/totals' && request.method === 'GET') return totals();
@@ -160,5 +225,7 @@ export default async function middleware(request) {
   if (path === '/api/chat') return chatApi.fetch(request);
   if (path === '/api/presence' && request.method === 'POST') return presence(request);
   if (path === '/api/presence' && request.method === 'GET') return presenceCount();
+  if (path === '/api/focus') return focusApi(request);
+  if (path === '/api/snack') return snackApi(request);
   return new Response('Not found', { status: 404 });
 }
