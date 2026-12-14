@@ -130,7 +130,8 @@
   // A pretend snack: Picasso comes to (px, py) on the page, in front of everything, and eats it.
   window.PicassoFish = {
     feed(px, py, done) {
-      if (inFocus()) { done(); return; }
+      // in focus mode he lives on the screen, not on the page
+      if (inFocus()) { px -= scrollX; py -= scrollY; }
       fish.classList.add('feeding');
       a = area();
       // his mouth is near the front of his head, so aim the body a little behind the snack

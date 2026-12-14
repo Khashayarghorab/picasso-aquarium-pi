@@ -196,7 +196,7 @@ async function focusApi(request) {
   } catch { return json({ minutes: 0 }, 503); }
 }
 
-// Pretend snacks for the cartoon fish. The browser allows one a day; each network can add at most 5 a day.
+// Pretend snacks for the cartoon fish, earned by finishing a focus session. Each network can add at most 30 a day.
 async function snackApi(request) {
   const run = store();
   if (!run) return json({ snacks: 0 }, 503);
@@ -205,7 +205,7 @@ async function snackApi(request) {
     if (request.method === 'POST') {
       const limitKey = 'snack-limit:' + day + ':' + await visitorCode(request, day);
       const [count] = await run([['INCR', limitKey], ['EXPIRE', limitKey, 172800]]);
-      if (Number(count?.result) > 5) {
+      if (Number(count?.result) > 30) {
         const [now] = await run([['GET', key]]);
         return json({ snacks: Number(now?.result) || 0, limit: true }, 429);
       }

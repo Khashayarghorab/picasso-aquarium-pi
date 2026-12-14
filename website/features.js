@@ -1,4 +1,4 @@
-// Small extras: your focus history, the community focus counter, Picasso's snacks,
+// Small extras: your focus history, the community focus counter, a snack for Picasso after each session,
 // day and night, and "install as app".
 (() => {
   const live = location.protocol !== 'file:'; // the server parts only work on the real site
@@ -80,38 +80,36 @@
   loadCommunity();
   setInterval(loadCommunity, 60000);
 
-  /* ---------- 3. A pretend snack for the cartoon Picasso (once a day) ---------- */
-  const snackBtn = $('snack-btn'), snackCount = $('snack-count');
+  /* ---------- 3. A pretend snack for the cartoon Picasso, earned by finishing a focus session ---------- */
+  const reward = $('snack-reward'), snackBtn = $('snack-btn'), snackCount = $('snack-count');
+  const btnHTML = snackBtn ? snackBtn.innerHTML : '';
   function showSnacks(n) {
     if (!snackCount) return;
     snackCount.textContent = n > 0 ? (n === 1 ? 'Picasso got 1 snack today' : `Picasso got ${n} snacks today`) : '';
   }
-  function snackDoneToday() {
-    snackBtn.disabled = true;
-    snackBtn.innerHTML = '<span aria-hidden="true">💙</span> Thanks! See you tomorrow';
+  function offerSnack() {
+    if (!reward) return;
+    snackBtn.disabled = false;
+    snackBtn.innerHTML = btnHTML;
+    reward.hidden = false;
+    if (live) fetch('/api/snack', { cache: 'no-store' }).then((r) => r.json()).then((j) => showSnacks(j.snacks)).catch(() => {});
   }
-  async function loadSnacks() {
-    if (!live) return;
-    try { const r = await fetch('/api/snack', { cache: 'no-store' }); if (r.ok) showSnacks((await r.json()).snacks); } catch {}
-  }
+  addEventListener('picasso:focus-done', offerSnack);
+  addEventListener('picasso:round-done', offerSnack);
   if (snackBtn) {
-    if (local.get('snackDay', '') === dayKey()) snackDoneToday();
-    loadSnacks();
     snackBtn.addEventListener('click', async () => {
       if (snackBtn.disabled) return;
-      local.set('snackDay', dayKey());
-      snackDoneToday();
-      // drop the snack into the aquarium window, and Picasso comes to eat it
-      const frame = $('stream-frame');
-      const r = frame.getBoundingClientRect();
-      const px = r.left + scrollX + r.width * (0.35 + Math.random() * 0.3);
-      const top = r.top + scrollY + 20, bottom = r.top + scrollY + r.height * 0.55;
+      snackBtn.disabled = true;
+      snackBtn.innerHTML = '<span aria-hidden="true">💙</span> Picasso says thank you!';
+      // drop the snack just above the button, and Picasso comes to eat it
+      const r = snackBtn.getBoundingClientRect();
+      const px = r.left + scrollX + r.width * (0.3 + Math.random() * 0.4);
+      const top = r.top + scrollY - 150, bottom = r.top + scrollY - 30;
       const pellet = document.createElement('div');
       pellet.className = 'snack-pellet';
       pellet.style.left = px + 'px';
       pellet.style.top = top + 'px';
       document.body.appendChild(pellet);
-      frame.scrollIntoView({ behavior: 'smooth', block: 'center' });
       requestAnimationFrame(() => { pellet.style.transform = `translateY(${bottom - top}px)`; });
       const eat = () => {
         pellet.classList.add('eaten');
@@ -122,15 +120,11 @@
         yum.style.top = (bottom - 40) + 'px';
         document.body.appendChild(yum);
         setTimeout(() => { pellet.remove(); yum.remove(); }, 1600);
+        setTimeout(() => { if (snackBtn.disabled) reward.hidden = true; }, 4000);
       };
-      setTimeout(() => {
-        if (window.PicassoFish) window.PicassoFish.feed(px, bottom, eat); else eat();
-      }, 700);
+      setTimeout(() => { if (window.PicassoFish) window.PicassoFish.feed(px, bottom, eat); else eat(); }, 500);
       if (live) {
-        try {
-          const res = await fetch('/api/snack', { method: 'POST' });
-          showSnacks((await res.json()).snacks);
-        } catch {}
+        try { const res = await fetch('/api/snack', { method: 'POST' }); showSnacks((await res.json()).snacks); } catch {}
       }
     });
   }
