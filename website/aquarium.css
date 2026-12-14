@@ -143,3 +143,16 @@ body.focus-mode .camera-placeholder p{display:none}
 .here-now i{width:8px;height:8px;border-radius:50%;background:#a6ecc9;box-shadow:0 0 0 0 #a6ecc988;animation:herePulse 2.4s ease-out infinite}
 @keyframes herePulse{0%{box-shadow:0 0 0 0 #a6ecc988}70%{box-shadow:0 0 0 9px #a6ecc900}100%{box-shadow:0 0 0 0 #a6ecc900}}
 @media(prefers-reduced-motion:reduce){.here-now i{animation:none}}
+
+/* Picasso's dance (when he stops) and a soft tail wiggle while he swims */
+.roam-fish-img{display:block;width:100%;height:auto;transform-origin:55% 60%;animation:fishWiggle 1.1s ease-in-out infinite}
+.roam-fish.dancing .roam-fish-img{animation:fishDance .9s ease-in-out infinite}
+@keyframes fishWiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes fishDance{
+  0%,100%{transform:translateY(0) rotate(0) scale(1)}
+  20%{transform:translateY(-14px) rotate(-12deg) scale(1.04,.96)}
+  40%{transform:translateY(0) rotate(0) scale(.96,1.05)}
+  60%{transform:translateY(-14px) rotate(12deg) scale(1.04,.96)}
+  80%{transform:translateY(0) rotate(0) scale(1.02)}
+}
+@media(prefers-reduced-motion:reduce){.roam-fish-img,.roam-fish.dancing .roam-fish-img{animation:none}}
