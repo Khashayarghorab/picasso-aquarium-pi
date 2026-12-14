@@ -2,6 +2,8 @@
 
 A calm little corner of the internet with a betta fish named Picasso.
 
+![Picasso's Aquarium website](docs/screenshot.jpg)
+
 **Live site:** https://picassos-aquarium.vercel.app
 
 Visitors can watch Picasso, mix calm sounds, use a focus timer, chat with Picasso's AI voice, and help his home grow with small gifts on [Ko-fi](https://ko-fi.com/picassosaquarium).
@@ -23,6 +25,8 @@ Visitors can watch Picasso, mix calm sounds, use a focus timer, chat with Picass
 - "Picasso says" messages and an AI chat with Picasso.
 - A wishlist of gifts for Picasso's home. Ko-fi payments fill the progress bars by themselves.
 - "You and 3 others are here with Picasso": a live count of people on the site.
+
+![Calm sounds and a focus timer](docs/focus.jpg)
 
 ## Run it on your computer
 
