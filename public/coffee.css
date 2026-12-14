@@ -1,0 +1,8 @@
+.coffee{display:flex;align-items:center;gap:18px;margin:40px 0;padding:22px;background:#18564b;border:1px solid #80bda0;border-radius:18px}
+.coffee[hidden]{display:none}
+.coffee>span{font-size:38px}
+.coffee h2{font-size:20px;margin:0 0 4px}
+.coffee p{color:#d4eee2;margin:0}
+.coffee a{white-space:nowrap;background:#b8f3cc;color:#0b3b2b;padding:12px 16px;border-radius:10px;font-weight:750;text-decoration:none}
+.coffee a:hover{text-decoration:underline}
+@media(max-width:700px){.coffee{align-items:flex-start;flex-direction:column}}
