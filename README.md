@@ -17,6 +17,12 @@ Visitors can watch Picasso, mix calm sounds, use a focus timer, chat with Picass
 | Root `.py` / `.js` files | Raspberry Pi scripts: aquarium dashboard, sensors, camera and a small game. |
 | `public/`, `api/` | An older version of the site. Kept for reference. |
 
+## How the live view works
+
+![How the camera, Raspberry Pi and website work together](docs/hardware.jpg)
+
+A Raspberry Pi camera in a 3D-printed stand looks through the glass. A Raspberry Pi 4 records the video and sends it to YouTube Live, and the website plays it. Setup steps are in [`youtube-stream/SETUP.md`](youtube-stream/SETUP.md).
+
 ## Website features
 
 - A cartoon Picasso swims around the page and darts away when your mouse comes close.
