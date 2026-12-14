@@ -1,17 +1,11 @@
 // One cartoon Picasso who swims slowly around the page.
 // In focus mode he stays on the screen, behind the video.
 (() => {
-  // From December 1 to January 6 Picasso wears his Christmas hat and scarf.
-  const now0 = new Date(), m = now0.getMonth(), dd = now0.getDate();
-  const xmas = m === 11 || (m === 0 && dd <= 6);
-  const fish = document.createElement('div');
+  const fish = document.createElement('img');
+  fish.src = 'picasso-swim.svg';
+  fish.alt = '';
   fish.className = 'roam-fish';
   fish.setAttribute('aria-hidden', 'true');
-  const pic = document.createElement('img');
-  pic.src = xmas ? 'picasso-xmas.svg' : 'picasso-swim.svg';
-  pic.alt = '';
-  pic.className = 'roam-fish-img';
-  fish.appendChild(pic);
   const main = document.querySelector('main');
   main.parentNode.insertBefore(fish, main); // behind the page content
 
@@ -78,8 +72,7 @@
     } else {
       const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
       if (d < 4) {
-        // when he stops, he often does a little dance
-        rest = flee > 0 ? 0.6 : (Math.random() < 0.7 ? 2 + Math.random() * 2.5 : 0);
+        rest = flee > 0 ? 0.6 : (Math.random() < 0.5 ? 1 + Math.random() * 3 : 0);
         flee = 0;
         pickTarget();
       } else {
@@ -93,7 +86,6 @@
         tilt += (want - tilt) * 0.04;
       }
     }
-    fish.classList.toggle('dancing', rest > 0.3 && flee <= 0);
     // never leave the area, even if the window changes size
     x = clamp(x, a.x0, a.x1); y = clamp(y, a.y0, a.y1);
     draw();
