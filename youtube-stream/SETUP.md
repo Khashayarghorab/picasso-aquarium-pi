@@ -14,7 +14,10 @@ If yours is different, change those two things in both `.service` files.
 4. Find your **Channel ID**: YouTube Studio → Settings → Channel → Advanced settings. It starts with `UC`.
 
 ## 2. Copy the project to the Pi
-Copy the whole project folder to `/home/pi/aquarium`, including this `youtube-stream` folder.
+Get the project from GitHub:
+```bash
+git clone https://github.com/Khashayarghorab/picasso-aquarium-pi.git /home/pi/aquarium
+```
 
 ## 3. Install and test
 ```bash
@@ -57,12 +60,8 @@ journalctl -u picasso-stream -f       # live log, Ctrl+C to exit
 ```
 
 ## 6. Update the website
-1. Copy `youtube-stream/website/index.html` over `public/index.html`.
-2. In it, replace `YOUR_CHANNEL_ID` with your channel ID (starts with `UC`).
-3. Deploy to Vercel again.
-
-These files are no longer needed. You can delete them:
-`pi_bridge.py`, `camera_public.py`, `api/aquarium.js`, `public/live.js`.
+The website is already set up. `website/stream.js` has the channel ID `UCK4IvVzf6iu9TspxbF5R15g`.
+When the stream is live and Public, the player shows it by itself.
 
 ## 7. Final test
 - Unplug the Pi and plug it back in. After about 1 minute, the stream should come back.
