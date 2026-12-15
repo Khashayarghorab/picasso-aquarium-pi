@@ -187,3 +187,4 @@ body.night .roam-fish{filter:drop-shadow(0 14px 18px #00141a70) brightness(.8)}
 @media(prefers-reduced-motion:reduce){.night-sky i{animation:none}.snack-pellet{transition:none}.snack-yum{animation:none}}
 @keyframes snackIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.gh-link{display:inline-flex;align-items:center;gap:6px;margin:0 10px;color:inherit;opacity:.8;text-decoration:none;border-bottom:1px solid #ffffff33}.gh-link:hover{opacity:1;border-color:#a6ecc9}
