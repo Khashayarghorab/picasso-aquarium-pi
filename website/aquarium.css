@@ -169,7 +169,7 @@ body.focus-mode .camera-placeholder p{display:none}
 .install-btn[hidden]{display:none}
 
 /* time of day: morning, day, evening, night */
-.time-pill{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;padding:6px 13px;border-radius:100px;background:#ffffff14;border:1px solid #ffffff2b;font-size:13px;font-weight:700;color:#e9fbff;transition:background 1.5s,color 1.5s}
+.time-pill{display:block;margin:-6px 0 12px;padding:0;background:none;border:0;font-size:12px;font-weight:500;letter-spacing:.02em;color:#d8eef2;opacity:.55}
 .time-pill:empty{display:none}
 body{transition:background 2s ease}
 body.tod-morning{background:linear-gradient(180deg,#5fb8c4 0%,#2a8a9c 20%,#14637a 48%,#0b3f57 78%,#072a3e 100%);background-attachment:fixed}
@@ -182,9 +182,6 @@ body.tod-night .night-sky{display:block;background:linear-gradient(#01050bb3,#02
 .night-sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#e8f7ff;opacity:0;box-shadow:0 0 6px #cfefff;animation:twinkle 4s ease-in-out infinite}
 body:not(.tod-night) .night-sky i,body:not(.tod-night) .night-sky .moon{display:none}
 .night-sky .moon{position:absolute;right:7%;top:15%;width:58px;height:58px;border-radius:50%;background:transparent;box-shadow:-16px 9px 0 0 #f7eecb;filter:drop-shadow(0 0 10px #fff3c899) drop-shadow(0 0 34px #fff3c840);transform:rotate(-12deg)}
-body.tod-night .time-pill{background:#1b2a4a99;border-color:#9fb6ff40;color:#dfe6ff}
-body.tod-evening .time-pill{background:#ff9a6226;border-color:#ffb38a55;color:#ffe3d1}
-body.tod-morning .time-pill{background:#fff4c42b;border-color:#fff0b066;color:#fffbe8}
 body.tod-night .camera-frame,body.tod-night .aquarium-card,body.tod-night .panel{box-shadow:0 0 0 1px #9fb6ff1f,0 30px 70px #000a}
 body.night .roam-fish{filter:drop-shadow(0 14px 18px #00141a70) brightness(.8)}
 @media(prefers-reduced-motion:reduce){.night-sky i{animation:none}.snack-pellet{transition:none}.snack-yum{animation:none}}
