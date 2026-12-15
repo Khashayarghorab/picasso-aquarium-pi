@@ -17,6 +17,7 @@ if (/^UC[\w-]{22}$/.test(YOUTUBE_CHANNEL_ID)) {
   player.allowFullscreen = true;
   player.className = 'stream-player';
   frame.appendChild(player);
+  frame.classList.add('is-live'); // the camera sends a 4:3 picture, so the box becomes 4:3
   placeholder.hidden = true;
   status.textContent = 'Live from the aquarium. If the video does not play, Picasso is resting. Please check back soon.';
   dot.hidden = false;
