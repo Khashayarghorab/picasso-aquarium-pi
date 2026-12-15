@@ -131,11 +131,11 @@
 
   /* ---------- 4. Time of day (Picasso's time in Calgary) ---------- */
   // Morning, day, evening and night each get their own look.
-  // Picasso's tank light is on from 7 in the morning to 9 at night.
+  // Picasso's tank light is on from 7 in the morning to 10 at night.
   const TIMES = {
     morning: { color: '#1a7f8c', label: '🌅 Good morning. Picasso is waking up.' },
     day:     { color: '#0f6476', label: '☀️ Daytime. Picasso\'s light is on.' },
-    evening: { color: '#3a3f63', label: '🌇 Evening. The light goes off at 9.' },
+    evening: { color: '#3a3f63', label: '🌇 Evening. The light goes off at 10.' },
     night:   { color: '#040d18', label: '🌙 Night. Picasso\'s light is off. Shh…' }
   };
   const sky = document.querySelector('.night-sky');
@@ -151,7 +151,7 @@
   }
   function setNight() {
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: 'numeric', hour12: false }).format(new Date()));
-    const t = hour >= 21 || hour < 7 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'day' : 'evening';
+    const t = hour >= 22 || hour < 7 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'day' : 'evening';
     Object.keys(TIMES).forEach((k) => document.body.classList.toggle('tod-' + k, k === t));
     document.body.classList.toggle('night', t === 'night');
     const meta = document.querySelector('meta[name="theme-color"]');
