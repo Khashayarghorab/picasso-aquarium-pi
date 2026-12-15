@@ -24,3 +24,14 @@ body.focus-mode .aquarium-card.live-card .camera-frame{height:auto;min-height:0;
   .aquarium-card.live-card .camera-frame{width:100%}
   .aquarium-card.live-card .camera-caption{border-left:0;padding:20px}
 }
+
+/* Focus mode on wide screens: video on the left, timer and sounds on the right, all on one screen */
+@media (min-width:1200px){
+  body.focus-mode main{display:grid;grid-template-columns:auto minmax(440px,540px);gap:22px;align-items:center;justify-content:center;max-width:none;min-height:100vh;box-sizing:border-box;padding-top:12px;padding-bottom:12px}
+  body.focus-mode main > .aquarium-card{margin:0}
+  body.focus-mode main > .focus-card{margin:0}
+  body.focus-mode .focus-grid{grid-template-columns:1fr;gap:16px}
+  body.focus-mode .timer-box{border-left:0;padding-left:0;border-top:1px solid #ffffff1f;padding-top:16px}
+  body.focus-mode main > .focus-card{padding:20px 22px}
+}
+body.focus-mode .seabed{display:none} /* keeps focus mode on one screen */
