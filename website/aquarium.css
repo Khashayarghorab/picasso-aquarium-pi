@@ -181,8 +181,7 @@ body.tod-evening .night-sky{display:block;background:linear-gradient(180deg,#ff9
 body.tod-night .night-sky{display:block;background:linear-gradient(#01050bb3,#020812bf 60%,#01040ad9)}
 .night-sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#e8f7ff;opacity:0;box-shadow:0 0 6px #cfefff;animation:twinkle 4s ease-in-out infinite}
 body:not(.tod-night) .night-sky i,body:not(.tod-night) .night-sky .moon{display:none}
-.night-sky .moon{position:absolute;right:6%;top:15%;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 38% 38%,#fffbe8,#f1e7c0 60%,#d8cc9e);box-shadow:0 0 40px 12px #fff6d433,0 0 120px 40px #fff6d415}
-.night-sky .moon::after{content:"";position:absolute;inset:-6px -14px 6px 18px;border-radius:50%;background:#040c18}
+.night-sky .moon{position:absolute;right:7%;top:15%;width:58px;height:58px;border-radius:50%;background:transparent;box-shadow:-16px 9px 0 0 #f7eecb;filter:drop-shadow(0 0 10px #fff3c899) drop-shadow(0 0 34px #fff3c840);transform:rotate(-12deg)}
 body.tod-night .time-pill{background:#1b2a4a99;border-color:#9fb6ff40;color:#dfe6ff}
 body.tod-evening .time-pill{background:#ff9a6226;border-color:#ffb38a55;color:#ffe3d1}
 body.tod-morning .time-pill{background:#fff4c42b;border-color:#fff0b066;color:#fffbe8}
