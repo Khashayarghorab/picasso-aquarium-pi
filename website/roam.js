@@ -9,7 +9,7 @@
   const main = document.querySelector('main');
   main.parentNode.insertBefore(fish, main); // behind the page content
 
-  // "Reduce motion" on: he still swims, but slowly, and he does not dart away.
+  // "Reduce motion" on: he swims more slowly, but still darts away from the mouse.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const inFocus = () => document.body.classList.contains('focus-mode');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -103,7 +103,7 @@
 
   // move the mouse over Picasso (or tap him on a phone) and he darts away
   function scare(e) {
-    if (still || flee > 0.4 || food) return; // already running, or busy eating
+    if (flee > 0.4 || food) return; // already running, or busy eating
     if (e.target.closest && e.target.closest('a,button,input,select,textarea,label,[role="slider"]')) return;
     if (e.target.closest('a,button,input,select,textarea,label,[role="slider"]')) return;
     const r = fish.getBoundingClientRect();
