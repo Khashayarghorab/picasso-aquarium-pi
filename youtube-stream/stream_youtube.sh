@@ -17,7 +17,7 @@ BITRATE="${BITRATE:-2000000}"
 rpicam-vid -t 0 -n --width 1280 --height 720 --framerate 30 \
   --codec h264 --profile high --level 4.1 --bitrate "$BITRATE" --intra 60 \
   --inline -o - | \
-ffmpeg -hide_banner -loglevel warning \
+ffmpeg -hide_banner -loglevel warning -stats \
   -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
   -thread_queue_size 1024 -fflags +genpts -r 30 -f h264 -i - \
   -map 1:v -map 0:a -c:v copy -c:a aac -b:a 128k -shortest \
