@@ -134,7 +134,7 @@
   // Picasso's tank light is on from 7 in the morning to 10 at night.
   const TIMES = {
     morning: { color: '#1a7f8c', label: '🌅 Good morning. Picasso is waking up.' },
-    day:     { color: '#0f6476', label: '☀️ Daytime. Picasso\'s light is on.' },
+    day:     { color: '#0f6476', label: '☀️ Daytime. Picasso is awake and swimming.' },
     evening: { color: '#3a3f63', label: '🌇 Evening. The light goes off at 10.' },
     night:   { color: '#040d18', label: '🌙 Night. Picasso\'s light is off. Shh…' }
   };
