@@ -6,6 +6,38 @@ window.PicassoSound = (() => {
   const levels = { music: 0.6, water: 0.2, rain: 0, waves: 0, fire: 0, birds: 0, chimes: 0 };
   let masterLevel = 0.7;
 
+  // Phones: iPhone mutes web sounds when the silent switch is on. Asking for
+  // "playback" audio (and playing a silent audio file) makes it play like music.
+  let keepAlive = null;
+  function silentWav() {
+    const n = 8000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  function unlockPhone() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      if (!keepAlive) {
+        keepAlive = new Audio(silentWav());
+        keepAlive.loop = true;
+        keepAlive.setAttribute('playsinline', '');
+      }
+      const p = keepAlive.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  function wake() {
+    if (ctx && ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+  }
+  // After the screen locks or you switch apps, start the sound again when you come back.
+  ['visibilitychange', 'pageshow', 'focus'].forEach((ev) =>
+    window.addEventListener(ev, () => { if (playing && !document.hidden) { wake(); if (keepAlive) keepAlive.play().catch(() => {}); } }));
+  ['touchend', 'click'].forEach((ev) =>
+    document.addEventListener(ev, () => { if (playing) wake(); }, { passive: true }));
+
   function ensure() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -244,8 +276,9 @@ window.PicassoSound = (() => {
   return {
     isPlaying: () => playing,
     play() {
+      unlockPhone();
       ensure();
-      if (ctx.state === 'suspended') ctx.resume();
+      wake();
       playing = true;
       Object.keys(layers).forEach(apply);
       master.gain.setTargetAtTime(masterLevel * 0.6, ctx.currentTime, 0.6);
@@ -253,6 +286,7 @@ window.PicassoSound = (() => {
     pause() {
       if (!ctx) return;
       playing = false;
+      if (keepAlive) keepAlive.pause();
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
       setTimeout(() => { if (!playing) Object.values(layers).forEach((L) => L.stop()); }, 1200);
     },
@@ -261,7 +295,7 @@ window.PicassoSound = (() => {
     levels: () => ({ ...levels }),
     chime() {
       ensure();
-      if (ctx.state === 'suspended') ctx.resume();
+      wake();
       [659.25, 783.99, 1046.5].forEach((hz, i) => {
         const now = ctx.currentTime + i * 0.35;
         const o = ctx.createOscillator(), g = ctx.createGain();
