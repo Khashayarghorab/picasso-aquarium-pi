@@ -3,8 +3,24 @@
 .live-badge[hidden]{display:none}
 .live-badge i{width:7px;height:7px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 10px #ff5a5a}
 
-/* live video: the Pi camera sends 4:3 (1280x960), so the box is exactly 4:3.
-   The width comes from the height limit, so there are never black bars beside the video. */
-.camera-frame.is-live{--live-h:min(78vh,760px);height:auto;min-height:0;aspect-ratio:4/3;width:min(100%,calc(var(--live-h) * 4 / 3));margin-inline:auto;border-radius:24px 24px 0 0;overflow:hidden;background:#06232a}
-body.focus-mode .camera-frame.is-live{--live-h:62vh;height:auto}
-.camera-frame.is-live .stream-player{border-radius:inherit}
+/* ===== live video layout =====
+   The Pi camera sends 4:3 (1280x960). The video box is exactly 4:3, so there are no black bars.
+   Wide screens: video on the left, text on the right, so the card is filled.
+   Focus mode: only the video, and the card shrinks to fit it.
+   Phones: video on top, text below. */
+.camera-frame.is-live{height:auto;min-height:0;aspect-ratio:4/3;border-radius:0;background:#06232a}
+.camera-frame.is-live::after{display:none}
+.aquarium-card.live-card{display:grid;grid-template-columns:auto minmax(260px,1fr)}
+.aquarium-card.live-card .camera-frame{width:min(calc(100vw - 420px),calc(min(76vh,720px) * 4 / 3),880px)}
+.aquarium-card.live-card .camera-caption{flex-direction:column;align-items:flex-start;justify-content:center;gap:22px;padding:34px 30px;border-left:1px solid #9ff0e626}
+.aquarium-card.live-card .camera-caption strong{font-size:26px;margin-top:6px}
+.aquarium-card.live-card .camera-caption p{font-size:15px;line-height:1.55;margin-top:10px}
+
+body.focus-mode .aquarium-card.live-card{display:block;width:fit-content;max-width:100%;margin-inline:auto}
+body.focus-mode .aquarium-card.live-card .camera-frame{height:auto;min-height:0;width:min(calc(56vh * 4 / 3),calc(100vw - 48px))}
+
+@media (max-width:820px){
+  .aquarium-card.live-card{display:block}
+  .aquarium-card.live-card .camera-frame{width:100%}
+  .aquarium-card.live-card .camera-caption{border-left:0;padding:20px}
+}
