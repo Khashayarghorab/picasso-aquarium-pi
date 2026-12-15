@@ -169,7 +169,7 @@ body.focus-mode .camera-placeholder p{display:none}
 .install-btn[hidden]{display:none}
 
 /* time of day: morning, day, evening, night */
-.time-pill{display:block;margin:-6px 0 12px;padding:0;background:none;border:0;font-size:12px;font-weight:500;letter-spacing:.02em;color:#d8eef2;opacity:.55}
+.time-pill{display:block;margin:14px 0 0;padding-top:12px;border-top:1px solid #ffffff1a;font-size:13px;line-height:1.45;color:#d8eef2;opacity:.75}
 .time-pill:empty{display:none}
 body{transition:background 2s ease}
 body.tod-morning{background:linear-gradient(180deg,#5fb8c4 0%,#2a8a9c 20%,#14637a 48%,#0b3f57 78%,#072a3e 100%);background-attachment:fixed}
