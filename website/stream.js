@@ -38,8 +38,8 @@ if (/^UC[\w-]{22}$/.test(YOUTUBE_CHANNEL_ID)) {
     }
     if (innerWidth >= 1200) {
       // side by side: as tall as the screen, leaving room for the panel on the right
-      const panel = document.getElementById('focus');
-      const room = innerWidth - (panel ? panel.getBoundingClientRect().width : 540) - 22 - 64;
+      // always leave 540 px for the timer panel, plus the gap and the page edges
+      const room = document.documentElement.clientWidth - 540 - 22 - 72;
       frame.style.width = Math.max(320, Math.min((innerHeight - 72) * 4 / 3, room)) + 'px';
       return;
     }
