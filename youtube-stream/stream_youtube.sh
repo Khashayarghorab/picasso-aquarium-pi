@@ -1,7 +1,7 @@
 #!/bin/bash
 # Stream the Pi camera to YouTube Live.
 # The stream key comes from /etc/picasso-stream.env (YOUTUBE_KEY=...).
-# Optional in the same file: BITRATE=2000000 (bits per second). Lower it if YouTube says "buffering".
+# Optional in the same file: BITRATE=2000000 (bits per second).
 set -o pipefail
 
 if [ -z "$YOUTUBE_KEY" ]; then
@@ -10,15 +10,16 @@ if [ -z "$YOUTUBE_KEY" ]; then
 fi
 BITRATE="${BITRATE:-2000000}"
 
-# Pi 4: rpicam-vid uses the hardware H.264 encoder.
+# rpicam-vid makes the video with the Pi 4 hardware encoder and puts it in an
+# MPEG-TS stream. MPEG-TS carries a time for every frame, so YouTube gets a smooth,
+# correctly timed 30 fps video (raw H.264 has no frame times).
 # 1280x720, 30 fps, a keyframe every 2 seconds (YouTube wants this).
 # YouTube needs an audio track, so ffmpeg adds silent audio.
-# -fflags +genpts gives every video frame a time, so YouTube gets a smooth 30 fps.
 rpicam-vid -t 0 -n --width 1280 --height 720 --framerate 30 \
-  --codec h264 --profile high --level 4.1 --bitrate "$BITRATE" --intra 60 \
-  --inline -o - | \
+  --codec libav --libav-format mpegts --bitrate "$BITRATE" --intra 60 \
+  -o - | \
 ffmpeg -hide_banner -loglevel warning -stats \
   -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
-  -thread_queue_size 1024 -fflags +genpts -r 30 -f h264 -i - \
+  -thread_queue_size 1024 -f mpegts -i - \
   -map 1:v -map 0:a -c:v copy -c:a aac -b:a 128k -shortest \
   -f flv "rtmp://a.rtmp.youtube.com/live2/${YOUTUBE_KEY}"
