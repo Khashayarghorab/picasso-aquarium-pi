@@ -9,6 +9,7 @@
   const main = document.querySelector('main');
   main.parentNode.insertBefore(fish, main); // behind the page content
 
+  // "Reduce motion" on: he still swims, but slowly, and he does not dart away.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const inFocus = () => document.body.classList.contains('focus-mode');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -86,6 +87,7 @@
         if (flee > 0) speed = Math.max(speed, 140 + 380 * Math.min(1, flee)); // dart away
         if (food) speed = Math.max(140, Math.min(320, d * 0.9)); // hurry to the snack
         if (document.body.classList.contains('night') && !food && flee <= 0) speed *= 0.6; // sleepy at night
+        if (still && !food) speed *= 0.5; // gentle when the device asks for less motion
         x += (dx / d) * speed * dt;
         y += (dy / d) * speed * dt;
         if (Math.abs(dx) > 20) face = dx > 0 ? 1 : -1;
@@ -141,13 +143,11 @@
       ty = clamp(py - a.s * 0.55, 0, a.y1);
       rest = 0; flee = 0;
       food = { done };
-      if (still) { x = tx; y = ty; food = null; fish.classList.remove('feeding'); draw(); done(); }
     },
   };
 
   addEventListener('resize', () => { a = area(); pickTarget(); draw(); });
 
-  if (still) { x = a.x1 - 20; y = a.y0 + 90; draw(); return; }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { last = performance.now(); requestAnimationFrame(step); }
   });
