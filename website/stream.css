@@ -35,3 +35,4 @@ body.focus-mode .aquarium-card.live-card .camera-frame{height:auto;min-height:0;
   body.focus-mode main > .focus-card{padding:20px 22px}
 }
 body.focus-mode .seabed{display:none} /* keeps focus mode on one screen */
+.camera-frame .frame-label{display:none!important}
