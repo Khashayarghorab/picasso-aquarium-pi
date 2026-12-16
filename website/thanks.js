@@ -20,7 +20,8 @@ const EARLIER_GIFTS = [
     const d = Math.floor((Date.now() - t) / 86400000);
     if (d < 1) return 'today';
     if (d === 1) return 'yesterday';
-    if (d < 14) return d + ' days ago';
+    if (d < 7) return d + ' days ago';
+    if (d < 14) return 'last week';
     if (d < 31) return Math.floor(d / 7) + ' weeks ago';
     return 'a while ago';
   }
