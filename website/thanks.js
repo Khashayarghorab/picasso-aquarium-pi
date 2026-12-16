@@ -1,5 +1,13 @@
 // "Thank you, friends of Picasso": the latest gifts from Ko-fi.
 // Shows first names only for people who chose to be public; everyone else is "Someone kind".
+// Gifts paid before Ko-fi was connected. Dates are when they were paid (Calgary time).
+// New Ko-fi gifts are added on top of these automatically.
+const EARLIER_GIFTS = [
+  { n: '',     w: 'plants', date: '2026-12-15' },  // shows as "Someone kind"
+  { n: 'Sara', w: 'cave',   date: '2026-12-14' },
+  { n: 'Luna', w: 'mount',  date: '2026-12-05' }
+];
+
 (() => {
   const box = document.getElementById('thanks');
   if (!box) return;
@@ -12,8 +20,7 @@
     const d = Math.floor((Date.now() - t) / 86400000);
     if (d < 1) return 'today';
     if (d === 1) return 'yesterday';
-    if (d < 7) return d + ' days ago';
-    if (d < 14) return 'last week';
+    if (d < 14) return d + ' days ago';
     if (d < 31) return Math.floor(d / 7) + ' weeks ago';
     return 'a while ago';
   }
@@ -35,5 +42,8 @@
     box.hidden = list.length === 0;
   }
 
-  fetch('/api/thanks').then((r) => r.json()).then((d) => render(Array.isArray(d.thanks) ? d.thanks : [])).catch(() => {});
+  const earlier = EARLIER_GIFTS.map((e) => ({ n: e.n, w: e.w, t: new Date(e.date + 'T12:00:00-07:00').getTime() }));
+  const show = (fromKofi) => render(fromKofi.concat(earlier).sort((a, b) => b.t - a.t).slice(0, 12));
+  show([]);
+  fetch('/api/thanks').then((r) => r.json()).then((d) => show(Array.isArray(d.thanks) ? d.thanks : [])).catch(() => {});
 })();
