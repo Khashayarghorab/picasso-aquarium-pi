@@ -12,7 +12,7 @@
 
 import chatApi from './chat-api.js';
 
-export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack'] };
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks'] };
 
 // Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
 const WISHES = {
@@ -114,8 +114,34 @@ async function kofi(request) {
   }
   if (!wish) wish = matchWish(data.message);
 
-  await run([['INCRBYFLOAT', 'wish:' + (wish || '_general'), amount.toFixed(2)]]);
+  // Thank-you list: only the first name, and only if the person chose to be public on Ko-fi.
+  // No email, no amount and no message are kept.
+  const first = data.is_public === true ? cleanName(data.from_name) : '';
+  const entry = JSON.stringify({ n: first, w: wish || '', t: Date.now() });
+  await run([
+    ['INCRBYFLOAT', 'wish:' + (wish || '_general'), amount.toFixed(2)],
+    ['LPUSH', 'kofi:thanks', entry],
+    ['LTRIM', 'kofi:thanks', '0', '29']
+  ]);
   return new Response('OK');
+}
+
+function cleanName(raw) {
+  const word = String(raw || '').trim().split(/\s+/)[0] || '';
+  const name = word.replace(/[^\p{L}\p{N}'’.-]/gu, '').slice(0, 20);
+  if (!name || /^someone$/i.test(name) || /^anonymous$/i.test(name)) return '';
+  return name;
+}
+
+async function thanksList() {
+  const run = store();
+  if (!run) return json({ thanks: [] }, 200, { 'Cache-Control': 'no-store' });
+  try {
+    const [res] = await run([['LRANGE', 'kofi:thanks', '0', '11']]);
+    const thanks = (res?.result || []).map((x) => { try { return JSON.parse(x); } catch { return null; } })
+      .filter(Boolean).map((e) => ({ n: String(e.n || ''), w: String(e.w || ''), t: Number(e.t) || 0 }));
+    return json({ thanks }, 200, { 'Cache-Control': 'public, max-age=30' });
+  } catch { return json({ thanks: [] }, 200); }
 }
 
 // How many pages are open right now. A page counts if it checked in during the last 2.5 minutes (background tabs check in less often).
@@ -227,5 +253,6 @@ export default async function middleware(request) {
   if (path === '/api/presence' && request.method === 'GET') return presenceCount();
   if (path === '/api/focus') return focusApi(request);
   if (path === '/api/snack') return snackApi(request);
+  if (path === '/api/thanks' && request.method === 'GET') return thanksList();
   return new Response('Not found', { status: 404 });
 }

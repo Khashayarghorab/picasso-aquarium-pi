@@ -188,3 +188,13 @@ body.night .roam-fish{filter:drop-shadow(0 14px 18px #00141a70) brightness(.8)}
 @keyframes snackIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
 .gh-link{display:inline-flex;align-items:center;gap:6px;margin:0 10px;color:inherit;opacity:.8;text-decoration:none;border-bottom:1px solid #ffffff33}.gh-link:hover{opacity:1;border-color:#a6ecc9}
+/* thank-you list of Ko-fi supporters */
+.thanks{margin-top:26px;padding:22px 24px;border-radius:22px;background:#ffffff0d;border:1px solid #ffffff1f}
+.thanks[hidden]{display:none}
+.thanks h3{font-size:20px;margin:0 0 4px}.thanks h3 em{color:#a6ecc9}
+.thanks .sub{margin:0 0 16px;opacity:.7;font-size:14px}
+.thanks ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.thanks li{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 10px;border-radius:100px;background:#0a2a36;border:1px solid #a6ecc933;font-size:14px}
+.thanks li b{font-weight:700}.thanks li span{opacity:.65;font-size:12.5px}
+.thanks .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-style:normal;background:#a6ecc922}
+.thanks .new{background:#a6ecc9;color:#04202a;font-size:10.5px;font-weight:800;font-style:normal;padding:2px 7px;border-radius:100px;letter-spacing:.05em}
