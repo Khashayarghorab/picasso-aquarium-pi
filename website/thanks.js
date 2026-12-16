@@ -3,8 +3,8 @@
 // Gifts paid before Ko-fi was connected. Dates are when they were paid (Calgary time).
 // New Ko-fi gifts are added on top of these automatically.
 const EARLIER_GIFTS = [
-  { n: '',     w: 'plants', date: '2026-12-15' },  // shows as "Someone kind"
-  { n: 'Sara', w: 'cave',   date: '2026-12-14' },
+  { n: 'Sara', w: 'plants', date: '2026-12-15' },
+  { n: '',     w: 'cave',   date: '2026-12-14' },  // shows as "Someone kind"
   { n: 'Luna', w: 'mount',  date: '2026-12-05' }
 ];
 
