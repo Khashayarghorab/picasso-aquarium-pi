@@ -6,6 +6,12 @@ A calm little corner of the internet with a betta fish named Picasso.
 
 **Live site:** https://picassos-aquarium.vercel.app
 
+## Watch the video
+
+[![Focus with Picasso: watch the video on YouTube](https://img.youtube.com/vi/P3JR3qLwI00/maxresdefault.jpg)](https://youtu.be/P3JR3qLwI00)
+
+▶️ **[Focus with Picasso on YouTube](https://youtu.be/P3JR3qLwI00)**
+
 Visitors can watch Picasso, mix calm sounds, use a focus timer, chat with Picasso's AI voice, and help his home grow with small gifts on [Ko-fi](https://ko-fi.com/picassosaquarium).
 
 ## What is in this repository
