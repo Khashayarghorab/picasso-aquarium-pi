@@ -2,13 +2,11 @@
 
 A calm little corner of the internet with a betta fish named Picasso.
 
-![Picasso's Aquarium website](docs/screenshot.jpg)
-
 **Live site:** https://picassos-aquarium.vercel.app
 
 ## Watch the video
 
-[![Focus with Picasso: watch the video on YouTube](https://img.youtube.com/vi/P3JR3qLwI00/maxresdefault.jpg)](https://youtu.be/P3JR3qLwI00)
+[![Play the video: Focus with Picasso, on YouTube](docs/video.jpg)](https://youtu.be/P3JR3qLwI00)
 
 ▶️ **[Focus with Picasso on YouTube](https://youtu.be/P3JR3qLwI00)**
 
