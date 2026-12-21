@@ -101,7 +101,7 @@
     const focus = document.body.classList.contains('focus-mode');
     if (focus && panel && form.parentElement !== panel) panel.appendChild(form);
     if (!focus && form.parentElement !== home) home.insertBefore(form, homeNext);
-    input.placeholder = focus ? 'Ask Picasso a question…' : 'e.g. What do you eat?';
+    input.placeholder = focus ? 'Ask Picasso a question…' : 'Type your question…';
   }
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   place();
