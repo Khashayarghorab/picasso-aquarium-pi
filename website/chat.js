@@ -21,7 +21,7 @@
   const wait = document.getElementById('ask-wait');
   if (!form || !input || !status) return;
 
-  const IDLE = 'Ask me anything! I’ll answer on the video. 🐟';
+  const IDLE = 'Talk to me! I’ll answer on the live video. 🐟';
   const THINKING = ['Hmm, let me think… 🫧'];
   const SWIMMING = ['Swimming to the camera…', 'Getting my fins ready…', 'Keep your eyes on the video 👀'];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +101,7 @@
     const focus = document.body.classList.contains('focus-mode');
     if (focus && panel && form.parentElement !== panel) panel.appendChild(form);
     if (!focus && form.parentElement !== home) home.insertBefore(form, homeNext);
-    input.placeholder = focus ? 'Ask Picasso a question…' : 'Type your question…';
+    input.placeholder = focus ? 'Talk to Picasso…' : 'Say something to Picasso…';
   }
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   place();
