@@ -27,3 +27,5 @@
 .chat-form button{min-width:65px;justify-content:center}
 @media(max-width:680px){.chat-launcher{right:16px;bottom:16px;min-height:56px}.chat-launcher img{width:38px;height:38px}.picasso-chat{right:16px;bottom:82px;height:min(800px,calc(100dvh - 94px));padding:14px}.picasso-says{bottom:84px!important}}
 @media(max-width:420px){.chat-launcher{font-size:12px}.chat-launcher span{max-width:110px}}
+
+.chat-note{margin:0;padding:0 16px 12px;font-size:12px;line-height:1.4;opacity:.7}

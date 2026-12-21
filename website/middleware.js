@@ -10,9 +10,9 @@
 //   KV_REST_API_URL / KV_REST_API_TOKEN  added automatically by the Upstash Redis store
 // No names, emails or messages are stored. Only totals per wish.
 
-import chatApi from './chat-api.js';
+import chatApi, { videoLines } from './chat-api.js';
 
-export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks'] };
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks', '/api/video-lines'] };
 
 // Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
 const WISHES = {
@@ -254,5 +254,6 @@ export default async function middleware(request) {
   if (path === '/api/focus') return focusApi(request);
   if (path === '/api/snack') return snackApi(request);
   if (path === '/api/thanks' && request.method === 'GET') return thanksList();
+  if (path === '/api/video-lines' && request.method === 'GET') return videoLines();
   return new Response('Not found', { status: 404 });
 }
