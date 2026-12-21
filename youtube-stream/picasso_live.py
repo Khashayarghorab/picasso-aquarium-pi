@@ -4,10 +4,10 @@
 What it does:
   * Streams the Pi camera to YouTube Live (1280x960, 30 fps, hardware H.264).
   * Looks for Picasso in a tiny copy of the picture (by his blue and red colours).
-  * Every 5 minutes Picasso says something (the bubble always follows him while
+  * Every 3 minutes Picasso says something (the bubble always follows him while
     he is in the picture):
       - he is in the picture  -> something motivating, in a bubble next to him
-      - he is not in the picture -> something fun, in the corner
+      - he is not in the picture -> something fun or motivating, in the corner
       - light off / too dark  -> "Zzz..."
   * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
@@ -15,7 +15,7 @@ What it does:
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
   BITRATE=4500000        video bits per second
-  SAY_EVERY_MIN=5        minutes between Picasso's own sayings
+  SAY_EVERY_MIN=3        minutes between Picasso's own sayings
   PICASSO_SITE=https://picassos-aquarium.vercel.app
 
 Test without the camera:
@@ -41,7 +41,7 @@ SCALE = W / (LW // 2)       # chroma grid (160x120) -> video
 TZ = ZoneInfo('America/Edmonton')
 LIGHT_OFF_HOUR, LIGHT_ON_HOUR = 22, 7
 SITE = os.environ.get('PICASSO_SITE', 'https://picassos-aquarium.vercel.app').rstrip('/')
-SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '5'))) * 60
+SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '3'))) * 60
 POLL_EVERY = 10             # seconds between checks for new website lines
 LINE_MAX_AGE = 180          # a website line waits at most 3 minutes for Picasso
 
@@ -66,6 +66,31 @@ MOTIVATION = [
     "Hey you! Yes, you. You're doing great.",
     "Let's focus together. I'll swim, you work!",
     "Hard tasks get smaller once you start them.",
+    "Five more minutes. You can do five more minutes!",
+    "I'm so proud of you for showing up today.",
+    "Slow is fine. Just don't stop.",
+    "Big goals are just lots of small swims.",
+    "You are stronger than you think. Fins up!",
+    "Close one tab. Just one. You'll feel better.",
+    "Breathe in... breathe out... now back to work!",
+    "Every minute you focus counts. Keep it up!",
+    "Today's work is tomorrow's success.",
+    "You don't need to be perfect. You just need to start.",
+    "I believe in you more than I believe in snacks. And I LOVE snacks.",
+    "Tired? Stand up, stretch, then one more push!",
+    "Nobody swims fast at first. Keep practicing!",
+    "You are doing better than you think.",
+    "One thing at a time. That's how I swim too.",
+    "Your hard work is like a bubble nest. It grows slowly!",
+    "Keep your eyes on your work. I'll keep my eyes on you!",
+    "If it feels hard, you're learning. Keep going!",
+    "Finish this part, then reward yourself!",
+    "Let's make this hour count. Together!",
+    "Don't wait to feel ready. Start now, feel ready later.",
+    "A little progress every day adds up to big results.",
+    "You've done hard things before. You can do this too!",
+    "Stay with it. The best part is coming.",
+    "Great job staying focused. I see you!",
 ]
 FUN = [
     "I'm hiding right now. Can you find me?",
@@ -359,8 +384,10 @@ class Talker(threading.Thread):
                 self.speech.show(self.bags['zzz'].pick(), 'zzz', 20, anchored=fish is not None)
             elif fish is not None:
                 self.speech.show(self.bags['talk'].pick(), 'talk', 20, anchored=True)
-            else:
+            elif random.random() < 0.5:     # hiding: half fun, half motivation
                 self.speech.show(self.bags['fun'].pick(), 'fun', 20, anchored=False)
+            else:
+                self.speech.show(self.bags['talk'].pick(), 'talk', 20, anchored=False)
 
     def run(self):
         while True:

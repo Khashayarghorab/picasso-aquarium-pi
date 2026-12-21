@@ -78,7 +78,7 @@ When the stream is live and Public, the player shows it by itself.
 `stream_youtube.sh` starts `picasso_live.py` when Picamera2 is installed.
 It finds Picasso by his blue and red colours and shows a bubble:
 
-- every 5 minutes: something motivating (he is in the picture), something fun (he is hiding), or "Zzz..." (light off)
+- every 3 minutes: something motivating (he is in the picture), something fun or motivating (he is hiding), or "Zzz..." (light off)
 - website chat: a short, safe answer, shown next to Picasso only when he is in the picture
 
 Install once:
@@ -91,7 +91,7 @@ Optional settings in `/etc/picasso-stream.env`:
 
 ```
 TALKING=0          # turn the bubble off
-SAY_EVERY_MIN=5    # minutes between sayings
+SAY_EVERY_MIN=3    # minutes between sayings
 FISH_BLUE=30       # lower = finds Picasso more easily (but may mistake other things)
 FISH_RED=12
 ```
