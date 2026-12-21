@@ -72,3 +72,32 @@ When the stream is live and Public, the player shows it by itself.
 - **Stream stops and starts:** your upload speed may be too low. In `stream_youtube.sh`, change `--bitrate 3000000` to `1500000`.
 - **Image is upside down:** add `--hflip --vflip` after `rpicam-vid` in `stream_youtube.sh`.
 - **The video on your site says "unavailable":** check that the stream is Public and live in YouTube Studio.
+
+## Talking bubble (Picasso speaks on the video)
+
+`stream_youtube.sh` starts `picasso_live.py` when Picamera2 is installed.
+It finds Picasso by his blue and red colours and shows a bubble:
+
+- every 5 minutes: something motivating (he is in the picture), something fun (he is hiding), or "Zzz..." (light off)
+- website chat: a short, safe answer, shown next to Picasso only when he is in the picture
+
+Install once:
+
+```bash
+sudo apt install -y --no-install-recommends python3-picamera2 fonts-dejavu-core
+```
+
+Optional settings in `/etc/picasso-stream.env`:
+
+```
+TALKING=0          # turn the bubble off
+SAY_EVERY_MIN=5    # minutes between sayings
+FISH_BLUE=30       # lower = finds Picasso more easily (but may mistake other things)
+FISH_RED=12
+```
+
+Test on a photo without the camera:
+
+```bash
+python3 picasso_live.py --preview photo.jpg out.jpg "Hello!"
+```

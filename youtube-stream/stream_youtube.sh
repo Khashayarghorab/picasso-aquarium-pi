@@ -1,7 +1,7 @@
 #!/bin/bash
 # Stream the Pi camera to YouTube Live.
 # The stream key comes from /etc/picasso-stream.env (YOUTUBE_KEY=...).
-# Optional in the same file: BITRATE=4500000 (bits per second).
+# Optional in the same file: BITRATE=4500000 (bits per second), TALKING=0 (no talking bubble).
 set -o pipefail
 
 if [ -z "$YOUTUBE_KEY" ]; then
@@ -9,6 +9,18 @@ if [ -z "$YOUTUBE_KEY" ]; then
   exit 1
 fi
 BITRATE="${BITRATE:-4500000}"
+
+# Talking bubble: Picasso speaks on the video (see picasso_live.py).
+# To turn it off, put TALKING=0 in /etc/picasso-stream.env and restart.
+if [ "${TALKING:-1}" != "0" ] && python3 -c "import picamera2" 2>/dev/null; then
+  start=$(date +%s)
+  python3 "$(dirname "$0")/picasso_live.py"
+  # It ran a while and then stopped (for example the internet dropped): let systemd restart it.
+  if [ $(( $(date +%s) - start )) -gt 60 ]; then exit 1; fi
+  # It failed right away: stream without the bubble this time, so Picasso stays live.
+  echo "Talking version failed to start; streaming without the bubble." >&2
+  sleep 3
+fi
 
 # rpicam-vid makes the video with the Pi 4 hardware encoder and puts it in an
 # MPEG-TS stream. MPEG-TS carries a time for every frame, so YouTube gets a smooth,
