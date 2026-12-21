@@ -1,6 +1,6 @@
 /* "Ask Picasso" box next to the live video */
 .ask-box{margin:16px 0 0;padding:14px 16px;border:1.5px solid #5eead499;border-radius:16px;background:linear-gradient(135deg,#5eead426,#5eead40d);box-shadow:0 0 24px #5eead426}
-.ask-box label{display:block;font-size:16px;font-weight:700;color:#fff;letter-spacing:0}
+.ask-box label{display:block;font-size:15px;font-weight:600;color:#fff;letter-spacing:-.01em}
 .ask-row{display:flex;gap:8px;margin-top:10px}
 .ask-row input{flex:1;min-width:0;padding:11px 14px;border:1.5px solid #5eead480;border-radius:11px;background:#ffffff1f;color:#fff;font:inherit;font-size:15px}
 .ask-row input::placeholder{color:#d8eef2a6}
