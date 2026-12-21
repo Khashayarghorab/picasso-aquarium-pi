@@ -90,6 +90,20 @@
     finish('Oops, I missed it. Try again later!');
   }
 
+  // In focus mode the caption beside the video is hidden, so move the box into the
+  // timer panel (under the timer). Put it back when focus mode ends.
+  const home = form.parentElement;
+  const homeNext = form.nextSibling;
+  const panel = document.getElementById('focus');
+  function place() {
+    const focus = document.body.classList.contains('focus-mode');
+    if (focus && panel && form.parentElement !== panel) panel.appendChild(form);
+    if (!focus && form.parentElement !== home) home.insertBefore(form, homeNext);
+    input.placeholder = focus ? 'Ask Picasso a question…' : 'e.g. What do you eat?';
+  }
+  new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  place();
+
   say(IDLE);
   form.addEventListener('submit', (event) => { event.preventDefault(); ask(input.value); });
 })();

@@ -1,14 +1,14 @@
 /* "Ask Picasso" box next to the live video */
-.ask-box{margin:16px 0 0;padding:14px 16px;border:1.5px solid #5eead499;border-radius:16px;background:linear-gradient(135deg,#5eead426,#5eead40d);box-shadow:0 0 24px #5eead426}
+.ask-box{margin:18px 0 0;padding:16px 0 0;border-top:1px solid #ffffff1a}
 .ask-box label{display:block;font-size:15px;font-weight:600;color:#fff;letter-spacing:-.01em}
-.ask-row{display:flex;gap:8px;margin-top:10px}
-.ask-row input{flex:1;min-width:0;padding:11px 14px;border:1.5px solid #5eead480;border-radius:11px;background:#ffffff1f;color:#fff;font:inherit;font-size:15px}
-.ask-row input::placeholder{color:#d8eef2a6}
-.ask-row input:focus{outline:2px solid #5eead4;outline-offset:1px}
-.ask-row button{flex:none;padding:11px 20px;border:0;border-radius:11px;background:#5eead4;color:#06272d;font:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px #5eead44d}
-.ask-row button:hover{background:#99f6e4}
-.ask-box.busy input,.ask-box.busy button{opacity:.5;cursor:wait}
-.ask-status{margin:9px 0 0;font-size:14px;line-height:1.45;color:#e6f7f5;min-height:1.45em}
+.ask-row{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.ask-row input{box-sizing:border-box;width:100%;height:48px;padding:0 15px;border:1px solid #ffffff33;border-radius:12px;background:#ffffff0f;color:#fff;font:inherit;font-size:15px}
+.ask-row input::placeholder{color:#d8eef28c}
+.ask-row input:focus{outline:none;border-color:#9ff0e6;background:#ffffff14}
+.ask-row button{align-self:flex-start;padding:10px 22px;border:0;border-radius:10px;background:#c8f5e6;color:#06272d;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ask-row button:hover{background:#e2fbf2}
+.ask-box.busy input,.ask-box.busy button{opacity:.55;cursor:wait}
+.ask-status{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:#cfe7e4;min-height:1.45em}
 .ask-status q{font-style:italic;color:#fff}
 .ask-wait{position:relative;height:30px;margin-top:10px;border-radius:15px;background:linear-gradient(90deg,#0e4a5a55,#0e4a5a22);overflow:hidden}
 .ask-wait[hidden]{display:none}
@@ -21,16 +21,14 @@
 @keyframes ask-bub{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.ask-fish{animation-duration:14s}.ask-wait i{animation:none;opacity:.5;bottom:10px}}
 
-/* Focus mode: keep only the ask box, under the video, easy to see */
-body.focus-mode .aquarium-card .camera-caption{display:block;padding:12px 14px;border-left:0}
-body.focus-mode .aquarium-card .camera-caption > div > :not(.ask-box),
-body.focus-mode .aquarium-card .camera-caption .sound-wave{display:none}
-body.focus-mode .camera-caption .ask-box{margin:0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 14px;padding:12px 14px}
-body.focus-mode .camera-caption .ask-box label{white-space:nowrap}
-body.focus-mode .camera-caption .ask-row{margin-top:0}
-body.focus-mode .camera-caption .ask-status{grid-column:1 / -1;margin-top:0;font-size:13.5px}
+/* Focus mode: the ask box moves into the timer panel, under the timer (see chat.js) */
+.focus-card .ask-box{margin:14px 0 0;padding:14px 0 0}
+.focus-card .ask-box label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.focus-card .ask-row{flex-direction:row}
+.focus-card .ask-row input{flex:1;width:0;height:44px}
+.focus-card .ask-row button{align-self:stretch}
+.focus-card .ask-status{margin-top:8px}
 
 /* keep the box inside the side panel on every screen size */
 .camera-caption > div{width:100%;min-width:0}
 .ask-box{box-sizing:border-box;width:100%}
-.ask-row input{width:0}
