@@ -20,3 +20,12 @@
 @keyframes ask-swim{0%{left:2%;transform:scaleX(-1)}49.9%{left:calc(98% - 22px);transform:scaleX(-1)}50%{left:calc(98% - 22px);transform:scaleX(1)}100%{left:2%;transform:scaleX(1)}}
 @keyframes ask-bub{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.ask-fish{animation-duration:14s}.ask-wait i{animation:none;opacity:.5;bottom:10px}}
+
+/* Focus mode: keep only the ask box, small, under the video */
+body.focus-mode .aquarium-card .camera-caption{display:block;padding:12px 16px 10px;border-left:0}
+body.focus-mode .aquarium-card .camera-caption > div > :not(.ask-box),
+body.focus-mode .aquarium-card .camera-caption .sound-wave{display:none}
+body.focus-mode .camera-caption .ask-box{margin:0;padding:0;border:0}
+body.focus-mode .camera-caption .ask-box label{display:none}
+body.focus-mode .camera-caption .ask-row{margin-top:0}
+body.focus-mode .camera-caption .ask-status{margin-top:6px;font-size:12.5px}
