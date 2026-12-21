@@ -20,9 +20,9 @@
   const status = document.getElementById('ask-status');
   if (!form || !input || !status) return;
 
-  const IDLE = 'He answers on the live video.';
-  const THINKING = ['Thinking… 🫧'];
-  const SWIMMING = ['Coming to the camera…', 'Watch the video 👀', 'Almost there…'];
+  const IDLE = 'Ask me anything! I’ll answer on the video. 🐟';
+  const THINKING = ['Hmm, let me think… 🫧'];
+  const SWIMMING = ['Swimming to the camera…', 'Getting my fins ready…', 'Keep your eyes on the video 👀'];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let busy = false;
   let ticker = null;
@@ -69,7 +69,7 @@
       });
       data = await r.json().catch(() => ({}));
     } catch { /* handled below */ }
-    if (!data.ok || !data.id) return finish(data.message || 'Picasso needs a break. Try again soon.');
+    if (!data.ok || !data.id) return finish(data.message || 'I need a little break. Try again soon!');
 
     input.value = '';
     cycle(SWIMMING);
@@ -79,15 +79,15 @@
       const st = await check(data.id);
       if (st === 'shown') {
         clearInterval(ticker);
-        say('Look at the video now 👀');
+        say('Here I am! Look at the video 👀');
         await sleep(15000);                 // YouTube shows things a little late
-        return finish('Done! You can ask again.');
+        return finish('Did you see me? Ask me more!');
       }
       if (st === 'skipped') {
-        return finish('Picasso is hiding. Try again soon!');
+        return finish('I’m hiding right now. Try again soon!');
       }
     }
-    finish('No answer this time. Try again later.');
+    finish('Oops, I missed it. Try again later!');
   }
 
   say(IDLE);
