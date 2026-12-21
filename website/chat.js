@@ -18,6 +18,7 @@
   const input = document.getElementById('ask-input');
   const send = document.getElementById('ask-send');
   const status = document.getElementById('ask-status');
+  const wait = document.getElementById('ask-wait');
   if (!form || !input || !status) return;
 
   const IDLE = 'Ask me anything! I’ll answer on the video. 🐟';
@@ -39,6 +40,7 @@
     form.classList.toggle('busy', on);
     input.disabled = on;
     send.disabled = on;
+    if (wait) wait.hidden = !on;
     if (!on) clearInterval(ticker);
   }
   function finish(text, html) {

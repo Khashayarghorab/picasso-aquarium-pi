@@ -7,19 +7,9 @@
 .ask-row input:focus{outline:none;border-color:#9ff0e6;background:#ffffff14}
 .ask-row button{align-self:flex-start;padding:10px 22px;border:0;border-radius:10px;background:#c8f5e6;color:#06272d;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .ask-row button:hover{background:#e2fbf2}
-.ask-box.busy input,.ask-box.busy button{opacity:.55;cursor:wait}
+.ask-box.busy input,.ask-box.busy button{opacity:.5;cursor:default}
 .ask-status{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:#cfe7e4;min-height:1.45em}
 .ask-status q{font-style:italic;color:#fff}
-.ask-wait{position:relative;height:30px;margin-top:10px;border-radius:15px;background:linear-gradient(90deg,#0e4a5a55,#0e4a5a22);overflow:hidden}
-.ask-wait[hidden]{display:none}
-.ask-fish{position:absolute;top:3px;left:0;font-size:20px;animation:ask-swim 6.4s ease-in-out infinite}
-.ask-wait i{position:absolute;bottom:-8px;width:7px;height:7px;border:1.5px solid #bfeff0aa;border-radius:50%;animation:ask-bub 2.4s ease-in infinite}
-.ask-wait i:nth-of-type(1){left:22%}
-.ask-wait i:nth-of-type(2){left:52%;animation-delay:.8s}
-.ask-wait i:nth-of-type(3){left:78%;animation-delay:1.6s}
-@keyframes ask-swim{0%{left:2%;transform:scaleX(-1)}49.9%{left:calc(98% - 22px);transform:scaleX(-1)}50%{left:calc(98% - 22px);transform:scaleX(1)}100%{left:2%;transform:scaleX(1)}}
-@keyframes ask-bub{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.ask-fish{animation-duration:14s}.ask-wait i{animation:none;opacity:.5;bottom:10px}}
 
 /* Focus mode: the ask box moves into the timer panel, under the timer (see chat.js) */
 .focus-card .ask-box{margin:14px 0 0;padding:14px 0 0}
@@ -32,3 +22,10 @@
 /* keep the box inside the side panel on every screen size */
 .camera-caption > div{width:100%;min-width:0}
 .ask-box{box-sizing:border-box;width:100%}
+
+/* While waiting: Picasso swims back and forth */
+.ask-wait{position:relative;height:30px;margin-top:10px}
+.ask-wait[hidden]{display:none}
+.ask-wait img{position:absolute;top:0;left:0;width:30px;height:30px;animation:ask-swim 7s ease-in-out infinite}
+@keyframes ask-swim{0%{left:0;transform:scaleX(1)}49.9%{left:calc(100% - 30px);transform:scaleX(1)}50%{left:calc(100% - 30px);transform:scaleX(-1)}100%{left:0;transform:scaleX(-1)}}
+@media (prefers-reduced-motion:reduce){.ask-wait img{animation-duration:16s}}
