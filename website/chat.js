@@ -81,9 +81,7 @@
         clearInterval(ticker);
         say('Look at the video now 👀');
         await sleep(15000);                 // YouTube shows things a little late
-        const q = document.createElement('q');
-        q.textContent = data.line;
-        return finish('', ['Picasso said: ', q]);
+        return finish('Done! You can ask again.');
       }
       if (st === 'skipped') {
         return finish('Picasso is hiding. Try again soon!');
