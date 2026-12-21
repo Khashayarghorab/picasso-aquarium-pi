@@ -39,8 +39,11 @@ if (/^UC[\w-]{22}$/.test(YOUTUBE_CHANNEL_ID)) {
     if (innerWidth >= 1200) {
       // side by side: as tall as the screen, leaving room for the panel on the right
       // always leave 540 px for the timer panel, plus the gap and the page edges
+      // and leave room under the video for the "Ask Picasso" box
       const room = document.documentElement.clientWidth - 540 - 22 - 72;
-      frame.style.width = Math.max(320, Math.min((innerHeight - 72) * 4 / 3, room)) + 'px';
+      const cap = frame.parentElement.querySelector('.camera-caption');
+      const below = cap ? cap.getBoundingClientRect().height : 0;
+      frame.style.width = Math.max(320, Math.min((innerHeight - 72 - below) * 4 / 3, room)) + 'px';
       return;
     }
     // stacked: shrink the video until the timer panel fits under it
