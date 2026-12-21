@@ -4,7 +4,7 @@
 What it does:
   * Streams the Pi camera to YouTube Live (1280x960, 30 fps, hardware H.264).
   * Looks for Picasso in a tiny copy of the picture (by his blue and red colours).
-  * Every 3 minutes Picasso says something (the bubble always follows him while
+  * Every 5 minutes Picasso says something (the bubble always follows him while
     he is in the picture):
       - he is in the picture  -> something motivating, in a bubble next to him
       - he is not in the picture -> something fun or motivating, in the corner
@@ -15,7 +15,7 @@ What it does:
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
   BITRATE=4500000        video bits per second
-  SAY_EVERY_MIN=3        minutes between Picasso's own sayings
+  SAY_EVERY_MIN=5        minutes between Picasso's own sayings
   PICASSO_SITE=https://picassos-aquarium.vercel.app
 
 Test without the camera:
@@ -41,7 +41,7 @@ SCALE = W / (LW // 2)       # chroma grid (160x120) -> video
 TZ = ZoneInfo('America/Edmonton')
 LIGHT_OFF_HOUR, LIGHT_ON_HOUR = 22, 7
 SITE = os.environ.get('PICASSO_SITE', 'https://picassos-aquarium.vercel.app').rstrip('/')
-SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '3'))) * 60
+SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '5'))) * 60
 POLL_EVERY = 10             # seconds between checks for new website lines
 LINE_MAX_AGE = 180          # a website line waits at most 3 minutes for Picasso
 
