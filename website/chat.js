@@ -18,18 +18,11 @@
   const input = document.getElementById('ask-input');
   const send = document.getElementById('ask-send');
   const status = document.getElementById('ask-status');
-  const wait = document.getElementById('ask-wait');
   if (!form || !input || !status) return;
 
-  const IDLE = 'If he’s in view, he answers on the live video.';
-  const THINKING = ['Picasso is thinking…', 'Blowing a thinking bubble…', 'Flapping his fins to think…'];
-  const SWIMMING = [
-    'Swimming to the camera… keep watching the video! 👀',
-    'Looking for a good spot to talk…',
-    'Fixing his fins for the camera…',
-    'Waiting for his turn to talk… 🫧',
-    'Peeking out to find you…'
-  ];
+  const IDLE = 'He answers on the live video.';
+  const THINKING = ['Thinking… 🫧'];
+  const SWIMMING = ['Coming to the camera…', 'Watch the video 👀', 'Almost there…'];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let busy = false;
   let ticker = null;
@@ -39,14 +32,13 @@
     clearInterval(ticker);
     let i = 0;
     say(list[0]);
-    ticker = setInterval(() => { i = (i + 1) % list.length; say(list[i]); }, 3500);
+    ticker = setInterval(() => { i = (i + 1) % list.length; say(list[i]); }, 9000);
   }
   function setBusy(on) {
     busy = on;
     form.classList.toggle('busy', on);
     input.disabled = on;
     send.disabled = on;
-    wait.hidden = !on;
     if (!on) clearInterval(ticker);
   }
   function finish(text, html) {
@@ -77,7 +69,7 @@
       });
       data = await r.json().catch(() => ({}));
     } catch { /* handled below */ }
-    if (!data.ok || !data.id) return finish(data.message || 'Picasso needs a quick break. Please try again soon.');
+    if (!data.ok || !data.id) return finish(data.message || 'Picasso needs a break. Try again soon.');
 
     input.value = '';
     cycle(SWIMMING);
@@ -87,17 +79,17 @@
       const st = await check(data.id);
       if (st === 'shown') {
         clearInterval(ticker);
-        say('Here it comes! Look at the video 👀');
+        say('Look at the video now 👀');
         await sleep(15000);                 // YouTube shows things a little late
         const q = document.createElement('q');
         q.textContent = data.line;
-        return finish('', ['Picasso said: ', q, ' Ask another!']);
+        return finish('', ['Picasso said: ', q]);
       }
       if (st === 'skipped') {
-        return finish('Picasso is hiding right now, so he couldn’t answer on the video. Try again in a little while!');
+        return finish('Picasso is hiding. Try again soon!');
       }
     }
-    finish('Picasso didn’t get to it this time. Please try again later.');
+    finish('No answer this time. Try again later.');
   }
 
   say(IDLE);

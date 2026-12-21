@@ -178,7 +178,7 @@ export default {
     if (data?.kind !== 'ask' || !message) return json({ error: 'bad_request' }, 400);
 
     if (isNight()) {
-      return json({ ok: false, message: 'Shh… I’m sleeping now (10 pm to 7 am). Ask me again in the morning!' });
+      return json({ ok: false, message: 'Shh… I’m sleeping. Ask me in the morning!' });
     }
 
     const key = process.env.AI_GATEWAY_API_KEY;
@@ -186,10 +186,10 @@ export default {
     let count;
     try { count = await countRequest(request, key); }
     catch { return json({ error: 'unavailable', message: 'I need a quick break. Please try again soon.' }, 503); }
-    if (count > DAILY_LIMIT) return json({ error: 'limit', message: 'That’s all my questions for today. Come back tomorrow!' }, 429);
+    if (count > DAILY_LIMIT) return json({ error: 'limit', message: 'That’s all for today. Come back tomorrow!' }, 429);
 
     const made = await makeVideoLine(key, message);
-    if (!made) return json({ ok: false, message: 'I can’t answer that one on the live video. Try another question!' });
+    if (!made) return json({ ok: false, message: 'I can’t answer that one. Try another!' });
     return json({ ok: true, id: made.t, line: made.line });
   }
 };
