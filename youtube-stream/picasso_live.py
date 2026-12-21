@@ -4,11 +4,12 @@
 What it does:
   * Streams the Pi camera to YouTube Live (1280x960, 30 fps, hardware H.264).
   * Looks for Picasso in a tiny copy of the picture (by his blue and red colours).
-  * Every 5 minutes Picasso says something:
+  * Every 5 minutes Picasso says something (the bubble always follows him while
+    he is in the picture):
       - he is in the picture  -> something motivating, in a bubble next to him
       - he is not in the picture -> something fun, in the corner
       - light off / too dark  -> "Zzz..."
-  * When a visitor chats on the website, the site writes one short, safe line.
+  * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
@@ -41,7 +42,7 @@ TZ = ZoneInfo('America/Edmonton')
 LIGHT_OFF_HOUR, LIGHT_ON_HOUR = 22, 7
 SITE = os.environ.get('PICASSO_SITE', 'https://picassos-aquarium.vercel.app').rstrip('/')
 SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '5'))) * 60
-POLL_EVERY = 20             # seconds between checks for new website lines
+POLL_EVERY = 10             # seconds between checks for new website lines
 LINE_MAX_AGE = 180          # a website line waits at most 3 minutes for Picasso
 
 MOTIVATION = [
@@ -268,9 +269,9 @@ class Speech:
                 self.body = None
                 return
             b = self.body
-            if not self.anchored:
-                b.draw(frame, 34, H - b.h - 34)          # bottom-left corner
-                return
+            # Every bubble follows Picasso while he is in the picture. If he swims
+            # out, it stays where he was last seen. If he was never seen, it sits
+            # in the bottom-left corner.
             if fish is not None:
                 self.target = fish
             if self.target is None:
@@ -319,9 +320,21 @@ class Talker(threading.Thread):
                 t, text = int(item.get('t', 0)), str(item.get('text', ''))[:120]
                 if t > self.last_t and text:
                     self.last_t = t
-                    self.queue.append((t / 1000, text))
+                    self.queue.append((t / 1000, text, t))
         except Exception as e:
             log('could not check website lines:', e)
+
+    def report(self, t, status):
+        """Tell the website, so the visitor's 'Ask' box knows it can open again."""
+        def send():
+            try:
+                body = json.dumps({'t': t, 'status': status}).encode()
+                req = urllib.request.Request(SITE + '/api/video-lines', data=body, method='POST',
+                                             headers={'Content-Type': 'application/json', 'User-Agent': 'picasso-pi'})
+                urllib.request.urlopen(req, timeout=8).close()
+            except Exception as e:
+                log('could not report to website:', e)
+        threading.Thread(target=send, daemon=True).start()
 
     def step(self):
         now = time.time()
@@ -329,13 +342,16 @@ class Talker(threading.Thread):
         if not sleeping and now >= self.next_poll:
             self.next_poll = now + POLL_EVERY
             self.poll()
+        for q in [q for q in self.queue if now - q[0] >= LINE_MAX_AGE]:
+            self.report(q[2], 'skipped')         # Picasso stayed out of view too long
         self.queue = [q for q in self.queue if now - q[0] < LINE_MAX_AGE]
         if self.speech.busy():
             return
         fish = self.finder.pos
         if self.queue and fish is not None and not sleeping:
-            _, text = self.queue.pop(0)
+            _, text, t = self.queue.pop(0)
             self.speech.show(text, 'talk', min(10 + len(text) / 8, 22), anchored=True)
+            self.report(t, 'shown')
             return
         if now >= self.next_say:
             self.next_say = now + SAY_EVERY
@@ -412,6 +428,7 @@ def main():
     log('streaming to YouTube with the talking bubble')
     Talker(finder, speech).start()
 
+    next_report = 0
     try:
         while ff.poll() is None:
             t = time.time()
@@ -420,6 +437,11 @@ def main():
                 finder.update(*split_yuv420(buf, stride))
             except Exception as e:
                 log('finder error:', e)
+            if t >= next_report:
+                next_report = t + 60
+                p = finder.pos
+                log('Picasso is ' + ('in the picture at x=%d y=%d' % p if p else 'not found') +
+                    (' (dark)' if finder.dark else ''))
             time.sleep(max(0.0, 0.25 - (time.time() - t)))   # about 4 checks a second
         log('ffmpeg stopped (code %s)' % ff.returncode)
     finally:
