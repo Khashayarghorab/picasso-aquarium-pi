@@ -1,7 +1,7 @@
 // Ask Picasso: makes the short line Picasso says on the live video. middleware.js sends /api/chat here.
 
 const MODEL = 'openai/gpt-4.1-nano';
-const DAILY_LIMIT = 20;
+const DAILY_LIMIT = 40;
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status,
