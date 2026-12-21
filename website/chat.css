@@ -1,31 +1,22 @@
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.chat-launcher{position:fixed;right:24px;bottom:24px;z-index:41;display:flex;align-items:center;gap:11px;min-height:62px;padding:7px 17px 7px 8px;border:1px solid #c2f8da;border-radius:999px;background:#b8f3cc;color:#0b3b2b;box-shadow:0 12px 35px #00101899;font-size:14px}
-.chat-launcher:hover,.chat-launcher[aria-expanded="true"]{background:#ddffeb}
-.chat-launcher img{width:42px;height:42px;object-fit:contain}
-.chat-unread{position:absolute;right:11px;top:8px;width:10px;height:10px;border-radius:50%;background:#e87872;box-shadow:0 0 0 2px #b8f3cc}
-.chat-unread[hidden]{display:none}
-.picasso-chat{position:fixed;right:24px;bottom:98px;z-index:40;display:flex;flex-direction:column;width:min(390px,calc(100vw - 32px));height:min(800px,calc(100dvh - 110px));padding:15px;border:1px solid #a9dec562;border-radius:20px;background:#071f27;box-shadow:0 20px 65px #001018cf}
-.picasso-chat[hidden]{display:none}
-.chat-heading{display:flex;align-items:center;gap:10px;flex:none}
-.chat-heading img{flex:none;object-fit:contain}
-.chat-heading h2{font-size:17px;line-height:1.2;margin:0}
-.chat-heading h2 small{display:block;margin-top:3px;color:#8fb2ac;font-size:11px;font-weight:500}
-.chat-clear{margin-left:auto;background:transparent;border:1px solid #ffffff30;color:#b9d4ce;font-size:12px;padding:7px 8px;min-height:34px}
-.chat-clear[hidden]{display:none}
-.chat-heading .chat-close:not(:first-child){margin-left:auto}
-.chat-heading .chat-clear:not([hidden])+.chat-close{margin-left:0}
-.chat-close{display:grid;place-items:center;width:34px;height:34px;padding:0;background:transparent;border-color:#ffffff30;color:#b9d4ce;font-size:24px;line-height:1}
-.chat-messages{display:flex;flex-direction:column;align-items:flex-start;gap:10px;flex:1;min-height:100px;overflow-y:auto;margin:14px 0 12px;padding:13px;border:1px solid #ffffff1d;border-radius:14px;background:#061a20;scrollbar-color:#42867e #061a20}
-.chat-message{max-width:96%;margin:0;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.chat-message.assistant{background:#15454a;color:#eafff5;border-bottom-left-radius:4px}
-.chat-message.user{align-self:flex-end;background:#b8f3cc;color:#0b3b2b;border-bottom-right-radius:4px}
-.chat-message.pending{color:#b9d4ce;font-style:italic}
-.chat-form{display:flex;align-items:stretch;gap:8px;flex:none}
-.chat-form textarea{flex:1;min-width:0;min-height:52px;max-height:120px;resize:vertical;padding:9px 11px;border-radius:10px;border:1px solid #ffffff35;background:#061a20;color:#eafff5;font:inherit;font-size:13px;line-height:1.4}
-.chat-form textarea::placeholder{color:#8fb2ac}
-.chat-form textarea:focus-visible{outline:3px solid #c7f7d9;outline-offset:2px}
-.chat-form button{min-width:65px;justify-content:center}
-@media(max-width:680px){.chat-launcher{right:16px;bottom:16px;min-height:56px}.chat-launcher img{width:38px;height:38px}.picasso-chat{right:16px;bottom:82px;height:min(800px,calc(100dvh - 94px));padding:14px}.picasso-says{bottom:84px!important}}
-@media(max-width:420px){.chat-launcher{font-size:12px}.chat-launcher span{max-width:110px}}
-
-.chat-note{margin:0;padding:0 16px 12px;font-size:12px;line-height:1.4;opacity:.7}
+/* "Ask Picasso" box next to the live video */
+.ask-box{margin:14px 0 0;padding-top:12px;border-top:1px solid #ffffff1a}
+.ask-box label{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8fd3c7}
+.ask-row{display:flex;gap:8px;margin-top:8px}
+.ask-row input{flex:1;min-width:0;padding:9px 12px;border:1px solid #ffffff2e;border-radius:10px;background:#ffffff12;color:#fff;font:inherit;font-size:14px}
+.ask-row input::placeholder{color:#d8eef280}
+.ask-row input:focus{outline:2px solid #5eead4;outline-offset:1px}
+.ask-row button{flex:none;padding:9px 16px;border:0;border-radius:10px;background:#5eead4;color:#06272d;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ask-row button:hover{background:#99f6e4}
+.ask-box.busy input,.ask-box.busy button{opacity:.5;cursor:wait}
+.ask-status{margin:8px 0 0;font-size:13px;line-height:1.45;color:#d8eef2;opacity:.85;min-height:1.45em}
+.ask-status q{font-style:italic;color:#fff}
+.ask-wait{position:relative;height:30px;margin-top:10px;border-radius:15px;background:linear-gradient(90deg,#0e4a5a55,#0e4a5a22);overflow:hidden}
+.ask-wait[hidden]{display:none}
+.ask-fish{position:absolute;top:3px;left:0;font-size:20px;animation:ask-swim 6.4s ease-in-out infinite}
+.ask-wait i{position:absolute;bottom:-8px;width:7px;height:7px;border:1.5px solid #bfeff0aa;border-radius:50%;animation:ask-bub 2.4s ease-in infinite}
+.ask-wait i:nth-of-type(1){left:22%}
+.ask-wait i:nth-of-type(2){left:52%;animation-delay:.8s}
+.ask-wait i:nth-of-type(3){left:78%;animation-delay:1.6s}
+@keyframes ask-swim{0%{left:2%;transform:scaleX(-1)}49.9%{left:calc(98% - 22px);transform:scaleX(-1)}50%{left:calc(98% - 22px);transform:scaleX(1)}100%{left:2%;transform:scaleX(1)}}
+@keyframes ask-bub{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ask-fish{animation-duration:14s}.ask-wait i{animation:none;opacity:.5;bottom:10px}}

@@ -196,6 +196,6 @@
   exitBtn.addEventListener('click', () => setFocusMode(false));
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('focus-mode'); });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('picasso-chat')?.hidden) setFocusMode(false);
+    if (e.key === 'Escape' && (document.getElementById('picasso-chat')?.hidden ?? true)) setFocusMode(false);
   });
 })();

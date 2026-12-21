@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="stream.css?v=7">
   <link rel="stylesheet" href="extras.css">
   <link rel="stylesheet" href="aquarium.css?v=7">
-  <link rel="stylesheet" href="chat.css?v=2">
+  <link rel="stylesheet" href="chat.css?v=3">
 </head>
 <body>
   <div class="ocean" aria-hidden="true">
@@ -63,7 +63,13 @@
           <p>Picasso’s live view will appear here soon. Until then, look around. He is swimming somewhere on this page.</p>
         </div>
       </div>
-      <div class="camera-caption"><div><span class="caption-overline">THE AQUARIUM, RIGHT NOW</span><strong>Picasso’s corner</strong><p id="camera-status" role="status">Loading…</p><p class="time-pill" id="time-pill"></p></div>
+      <div class="camera-caption"><div><span class="caption-overline">THE AQUARIUM, RIGHT NOW</span><strong>Picasso’s corner</strong><p id="camera-status" role="status">Loading…</p><p class="time-pill" id="time-pill"></p>
+        <form class="ask-box" id="ask-form" autocomplete="off">
+          <label for="ask-input">Ask Picasso something</label>
+          <div class="ask-row"><input id="ask-input" maxlength="120" placeholder="What do you eat?" required><button id="ask-send" type="submit">Ask</button></div>
+          <div class="ask-wait" id="ask-wait" hidden aria-hidden="true"><span class="ask-fish">🐟</span><i></i><i></i><i></i></div>
+          <p class="ask-status" id="ask-status" role="status">If he’s in view, he answers on the live video.</p>
+        </form></div>
         <span class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
     </section>
 
@@ -182,35 +188,15 @@
     <div><span class="says-label">Picasso says</span><p id="picasso-says-text"></p></div>
     <button type="button" id="picasso-says-close" class="says-close" aria-label="Close message"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
-  <aside id="picasso-chat" class="picasso-chat" aria-labelledby="chat-title" hidden>
-    <div class="chat-heading">
-      <img src="picasso-swim.svg" width="42" height="42" alt="">
-      <div><h2 id="chat-title">Picasso <small>AI fish friend</small></h2></div>
-      <button type="button" id="chat-clear" class="chat-clear" aria-label="Clear conversation" hidden>Clear</button>
-      <button type="button" id="chat-close" class="chat-close" aria-label="Close chat">×</button>
-    </div>
-    <div id="chat-messages" class="chat-messages" role="log" aria-label="Conversation with Picasso" aria-live="polite" aria-relevant="additions text">
-      <p class="chat-message assistant">Hi, I’m Picasso! I’ve got my fins ready to cheer you on. What’s one thing you want to tackle today?</p>
-    </div>
-    <form id="chat-form" class="chat-form">
-      <label class="sr-only" for="chat-input">Message to Picasso</label>
-      <textarea id="chat-input" maxlength="600" rows="2" placeholder="Ask Picasso..." required></textarea>
-      <button id="chat-send" type="submit" class="play-btn">Send</button>
-    </form>
-    <p class="chat-note">If Picasso is in view, he may answer you on the live video too. Your name and exact words are never shown.</p>
-  </aside>
-  <button type="button" id="chat-launcher" class="chat-launcher" aria-controls="picasso-chat" aria-expanded="false" aria-label="Chat with Picasso">
-    <img src="picasso-swim.svg" width="40" height="40" alt=""><span>Chat with Picasso</span><i id="chat-unread" class="chat-unread" hidden></i>
-  </button>
   <script src="stream.js?v=7" defer></script>
   <script src="sounds.js?v=2" defer></script>
-  <script src="focus.js" defer></script>
+  <script src="focus.js?v=2" defer></script>
   <script src="wishlist.js" defer></script>
   <script src="thanks.js?v=4" defer></script>
   <script src="roam.js?v=3" defer></script>
   <script src="presence.js" defer></script>
   <script src="features.js?v=4" defer></script>
   <script src="motivate.js" defer></script>
-  <script src="chat.js" defer></script>
+  <script src="chat.js?v=3" defer></script>
 </body>
 </html>

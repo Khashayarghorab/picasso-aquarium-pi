@@ -1,112 +1,105 @@
-// Picasso's conversation is kept in this tab only. The API key stays on Vercel.
+// "Ask Picasso": a small box next to the live video.
+// The visitor asks one question. The server writes a short line, the Raspberry Pi
+// shows it in Picasso's bubble on the video, and then this box opens again.
 (() => {
-  const form = document.getElementById('chat-form');
-  const input = document.getElementById('chat-input');
-  const send = document.getElementById('chat-send');
-  const messages = document.getElementById('chat-messages');
-  const clear = document.getElementById('chat-clear');
-  const panel = document.getElementById('picasso-chat');
-  const launcher = document.getElementById('chat-launcher');
-  const close = document.getElementById('chat-close');
-  const unread = document.getElementById('chat-unread');
-  const task = document.getElementById('focus-task');
-  if (!form || !messages || !panel || !launcher) return;
+  // When a focus session ends, show a kind message (no AI needed).
+  const DONE = [
+    'Session done! I did a little happy swim for you. Take a short break.',
+    'You did it! Your focus time counts. Stretch and drink some water.',
+    'Great work! Rest your eyes for a minute. I’ll keep swimming.'
+  ];
+  const sessionDone = () => window.dispatchEvent(new CustomEvent('picasso:session-message', {
+    detail: { message: DONE[Math.floor(Math.random() * DONE.length)] }
+  }));
+  window.addEventListener('picasso:focus-done', sessionDone);
+  window.addEventListener('picasso:round-done', sessionDone);
 
-  const welcome = 'Hi, I’m Picasso! I’ve got my fins ready to cheer you on. What’s one thing you want to tackle today?';
-  const fallback = 'I’m doing a little victory swim for you! You gave this session your time, and that counts. Stretch your arms and enjoy a short break.';
-  let history = [];
+  const form = document.getElementById('ask-form');
+  const input = document.getElementById('ask-input');
+  const send = document.getElementById('ask-send');
+  const status = document.getElementById('ask-status');
+  const wait = document.getElementById('ask-wait');
+  if (!form || !input || !status) return;
+
+  const IDLE = 'If he’s in view, he answers on the live video.';
+  const THINKING = ['Picasso is thinking…', 'Blowing a thinking bubble…', 'Flapping his fins to think…'];
+  const SWIMMING = [
+    'Swimming to the camera… keep watching the video! 👀',
+    'Looking for a good spot to talk…',
+    'Fixing his fins for the camera…',
+    'Waiting for his turn to talk… 🫧',
+    'Peeking out to find you…'
+  ];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let busy = false;
+  let ticker = null;
 
-  function setOpen(open) {
-    panel.hidden = !open;
-    launcher.setAttribute('aria-expanded', String(open));
-    unread.hidden = true;
-    if (open) { input.focus(); messages.scrollTop = messages.scrollHeight; }
-    else launcher.focus();
+  function say(text) { status.textContent = text; }
+  function cycle(list) {
+    clearInterval(ticker);
+    let i = 0;
+    say(list[0]);
+    ticker = setInterval(() => { i = (i + 1) % list.length; say(list[i]); }, 3500);
   }
-  launcher.addEventListener('click', () => setOpen(panel.hidden));
-  close.addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) { event.stopPropagation(); setOpen(false); }
-  });
-
-  function bubble(role, message, pending = false) {
-    const p = document.createElement('p');
-    p.className = 'chat-message ' + role + (pending ? ' pending' : '');
-    p.textContent = message;
-    messages.appendChild(p);
-    messages.scrollTop = messages.scrollHeight;
-    return p;
+  function setBusy(on) {
+    busy = on;
+    form.classList.toggle('busy', on);
+    input.disabled = on;
+    send.disabled = on;
+    wait.hidden = !on;
+    if (!on) clearInterval(ticker);
   }
-
-  function setBusy(value) {
-    busy = value;
-    send.disabled = value;
-    input.disabled = value;
+  function finish(text, html) {
+    setBusy(false);
+    if (html) status.replaceChildren(...html); else say(text);
+    input.focus();
   }
 
-  async function ask(kind, message, session = {}) {
-    if (busy) {
-      if (kind === 'session') {
-        bubble('assistant', fallback);
-        clear.hidden = false;
-        window.dispatchEvent(new CustomEvent('picasso:session-message', { detail: { message: fallback } }));
-      }
-      return;
-    }
-    const text = message.trim().slice(0, 600);
-    if (kind === 'chat' && !text) return;
-    if (kind === 'chat') {
-      bubble('user', text);
-      clear.hidden = false;
-      input.value = '';
-    }
-    const prior = history.slice(-6);
-    const pending = bubble('assistant', kind === 'session' ? 'Give me a moment…' : 'Let me think…', true);
-    clear.hidden = false;
-    setBusy(true);
+  async function check(id) {
     try {
-      const response = await fetch('/api/chat', {
+      const r = await fetch('/api/video-lines?id=' + id, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      return (await r.json()).status;
+    } catch { return 'waiting'; }
+  }
+
+  async function ask(question) {
+    question = question.trim().slice(0, 120);
+    if (busy || !question) return;
+    setBusy(true);
+    cycle(THINKING);
+    let data = {};
+    try {
+      const r = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, message: text, task: task.value.trim(), minutes: session.minutes, history: prior }),
-        signal: AbortSignal.timeout(25000)
+        body: JSON.stringify({ kind: 'ask', message: question }),
+        signal: AbortSignal.timeout(15000)
       });
-      const data = await response.json();
-      if (!response.ok || !data.reply) {
-        if (data.error === 'limit') throw new Error(data.message || 'I’m done chatting for today. Come back tomorrow!');
-        throw new Error('I need a quick break. Please try again soon.');
+      data = await r.json().catch(() => ({}));
+    } catch { /* handled below */ }
+    if (!data.ok || !data.id) return finish(data.message || 'Picasso needs a quick break. Please try again soon.');
+
+    input.value = '';
+    cycle(SWIMMING);
+    const until = Date.now() + 4.5 * 60 * 1000;
+    while (Date.now() < until) {
+      await sleep(4000);
+      const st = await check(data.id);
+      if (st === 'shown') {
+        clearInterval(ticker);
+        say('Here it comes! Look at the video 👀');
+        await sleep(15000);                 // YouTube shows things a little late
+        const q = document.createElement('q');
+        q.textContent = data.line;
+        return finish('', ['Picasso said: ', q, ' Ask another!']);
       }
-      pending.textContent = data.reply;
-      pending.classList.remove('pending');
-      if (kind === 'chat') history.push({ role: 'user', content: text });
-      history.push({ role: 'assistant', content: data.reply });
-      history = history.slice(-6);
-      if (panel.hidden) unread.hidden = false;
-      if (kind === 'session') window.dispatchEvent(new CustomEvent('picasso:session-message', { detail: { message: data.reply } }));
-    } catch (error) {
-      const line = kind === 'session' ? fallback : error.message || 'I need a quick break. Please try again soon.';
-      pending.textContent = line;
-      pending.classList.remove('pending');
-      if (kind === 'session') window.dispatchEvent(new CustomEvent('picasso:session-message', { detail: { message: line } }));
-    } finally {
-      setBusy(false);
-      messages.scrollTop = messages.scrollHeight;
+      if (st === 'skipped') {
+        return finish('Picasso is hiding right now, so he couldn’t answer on the video. Try again in a little while!');
+      }
     }
+    finish('Picasso didn’t get to it this time. Please try again later.');
   }
 
-  form.addEventListener('submit', (event) => { event.preventDefault(); ask('chat', input.value); });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
-  });
-  clear.addEventListener('click', () => {
-    if (busy) return;
-    history = [];
-    messages.replaceChildren();
-    bubble('assistant', welcome);
-    clear.hidden = true;
-    input.focus();
-  });
-  window.addEventListener('picasso:focus-done', (event) => ask('session', '', event.detail || {}));
-  window.addEventListener('picasso:round-done', (event) => ask('session', '', event.detail || {}));
+  say(IDLE);
+  form.addEventListener('submit', (event) => { event.preventDefault(); ask(input.value); });
 })();
