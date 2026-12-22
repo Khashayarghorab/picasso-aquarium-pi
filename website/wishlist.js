@@ -22,7 +22,7 @@ const WISHLIST = [
   { id: 'plants', cat: 'plants', icon: 'leaf', name: 'Live plants', why: 'Fresh fish-safe plants for a greener, calmer home.', goal: 25, raised: 10, kofi: K + '48f0feb43d' },
   { id: 'filter', cat: 'home', icon: 'filter', name: 'Gentle sponge filter', why: 'Clean water with a soft flow, so Picasso’s long fins don’t get pushed around.', goal: 30, kofi: K + '69ec44e702' },
   { id: 'heater', cat: 'home', icon: 'thermo', name: 'Adjustable heater', why: 'Keeps the water warm and steady, just how bettas like it.', goal: 35, kofi: K + '9add3159fd' },
-  { id: 'camera', cat: 'cam', icon: 'camera', name: 'A better Pi camera', why: 'A sharper Raspberry Pi camera with autofocus, so you can see Picasso’s fins up close.', goal: 50, raised: 10, kofi: K + '0ed7a61b98' }
+  { id: 'camera', cat: 'cam', icon: 'camera', name: 'A better Pi camera', why: 'A sharper Raspberry Pi camera with autofocus, so you can see Picasso’s fins up close.', goal: 50, kofi: K + '0ed7a61b98' }
 ].sort((a, b) => a.goal - b.goal);   // cheapest first
 
 
