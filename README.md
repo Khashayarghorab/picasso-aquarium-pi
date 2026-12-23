@@ -46,6 +46,7 @@ Details are in [`youtube-stream/SETUP.md`](youtube-stream/SETUP.md).
 - Calm sounds made in the browser (water, rain, waves, fire, birds, chimes, music). No audio files.
 - A focus timer (25/5 or 50/10) and a full-screen focus mode.
 - "Picasso says" messages while you focus.
+- **More pages:** `/gallery`, `/about`, `/tank` (a map of Picasso's favourite spots, made by the Pi), `/diary` (news from `website/diary.json`), `/betta-care` (with sources) and `/build`.
 - **Statistics page** (`/statistics`): visits, focus time, snacks and Picasso's answers per day, a world map of the countries, how people found the site, and phone or computer. Only counts are kept.
 - **Talk to Picasso:** a small box next to the video (and under the timer in focus mode). Picasso answers in a bubble on the live video.
 - A wishlist of gifts for Picasso's home. Ko-fi payments fill the progress bars by themselves.
