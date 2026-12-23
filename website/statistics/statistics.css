@@ -1,4 +1,4 @@
-header{padding:56px 0 40px}h1{font-size:clamp(40px,6vw,76px)}
+header{padding:56px 0 40px}h1{font-size:clamp(38px,5.4vw,70px)}
 .tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#0a2c33;border:1px solid #76b2a059}
 .tabs button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none;color:#cfe7e4;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
 .tabs button[aria-pressed=true]{background:#c8f5e6;color:#06272d}
@@ -12,8 +12,8 @@ header{padding:56px 0 40px}h1{font-size:clamp(40px,6vw,76px)}
 .map .halo{fill:#5eead4;fill-opacity:.2}.map .pin{fill:#c8f5e6;stroke:#04161f;stroke-width:2}
 figcaption{margin-top:12px;font-size:14px;color:#cfe7e4}
 .side{display:grid;gap:20px}
-.total strong{display:block;font:500 48px/1.1 var(--serif);letter-spacing:-.03em}.total span{color:#cfe7e4}
-h2{margin:0 0 14px;font-size:24px}
+.total strong{display:block;font:700 42px/1.15 var(--serif);letter-spacing:-.03em}.total span{color:#cfe7e4}
+h2{margin:0 0 14px;font-size:20px}
 ol{list-style:none;margin:0;padding:0;display:grid;gap:14px;max-height:330px;overflow:auto}
 li div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}li b{color:#9ff0e6}
 li i{display:block;height:6px;margin-top:6px;border-radius:3px;background:#5eead4;min-width:6px}
@@ -22,10 +22,10 @@ li.empty{color:#cfe7e4}
 @media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.map{padding:14px}ol{max-height:none}}
 
 .bar-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.bar-head h2{margin:0;font-size:30px}.places{margin:32px 0 16px}
+.bar-head h2{margin:0;font-size:25px}.places{margin:32px 0 16px}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 20px}
 .tiles .card{padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between}
-.tiles dt{font-size:14px;color:#cfe7e4}.tiles dd{margin:4px 0 0;font:500 40px/1.1 var(--serif);letter-spacing:-.02em;line-height:1.2}
+.tiles dt{font-size:14px;color:#cfe7e4}.tiles dd{margin:4px 0 0;font:700 34px/1.2 var(--serif);letter-spacing:-.02em;line-height:1.2}
 .readout{margin:10px 0 14px;color:#cfe7e4}.readout b{color:#eefbf6}
 .bars{display:flex;align-items:stretch;gap:3px;height:170px;border-bottom:1px solid #76b2a059}
 .bars span{flex:1;display:flex;align-items:flex-end;min-width:0}
