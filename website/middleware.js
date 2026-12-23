@@ -285,6 +285,7 @@ async function visitsApi(request) {
         const country = /^[A-Z]{2}$/.test(raw) ? raw : 'XX';
         await run([
           ['HINCRBY', monthKey, country, 1], ['EXPIRE', monthKey, KEEP_DAYS], ['HINCRBY', 'visits:all', country, 1],
+          ['HINCRBY', 'visits-places:' + day, country, 1], ['EXPIRE', 'visits-places:' + day, 172800],
           ['INCR', 'visits-day:' + day], ['EXPIRE', 'visits-day:' + day, KEEP_DAYS],
           ['HINCRBY', 'visits:device', deviceOf(ua), 1],
           ['HINCRBY', 'visits:source', sourceOf(body?.from, own.hostname), 1]
@@ -297,7 +298,8 @@ async function visitsApi(request) {
     const out = await run([
       ['HGETALL', monthKey], ['HGETALL', 'visits:all'], ['HGETALL', 'visits:device'], ['HGETALL', 'visits:source'],
       ['MGET', ...kinds.flatMap((k) => days.map((d) => k + d))],
-      ['ZCOUNT', PRESENCE_KEY, Date.now() - 150000, '+inf']
+      ['ZCOUNT', PRESENCE_KEY, Date.now() - 150000, '+inf'],
+      ['HGETALL', 'visits-places:' + day]
     ]);
     const read = (res) => {
       const r = res?.result || [], o = {};
@@ -308,7 +310,7 @@ async function visitsApi(request) {
     const row = (i) => days.map((_, d) => nums[i * 30 + d] || 0);
     return json({
       ready: true, here: Number(out[5]?.result) || 0,
-      month: read(out[0]), all: read(out[1]), device: read(out[2]), source: read(out[3]),
+      today: read(out[6]), month: read(out[0]), all: read(out[1]), device: read(out[2]), source: read(out[3]),
       days, visits: row(0), focus: row(1), snacks: row(2), answers: row(3)
     }, 200, { 'Cache-Control': 'public, s-maxage=60' });
   } catch { return json({ ready: false }, 503); }
