@@ -46,7 +46,7 @@
     });
     if (total) rows.sort((a, b) => b.n - a.n);
     const pct = (s) => s && s < .01 ? 'under 1%' : Math.round(s * 100) + '%';
-    if (data) $('fish-days').classList.toggle('off', when !== 'today');
+    if (data) { $('fish-days').classList.toggle('off', when !== 'today'); $('fish-days').nextElementSibling.classList.toggle('off', when !== 'today'); }
     if (data) $('say').textContent = total
       ? `${when !== 'today' ? 'Since we started' : past ? 'On ' + dayName(past).replace('Yesterday, ', '') : 'Today'}, he was most often ${ZONES[rows[0].i][1]}. The camera found him ${pct(Math.min(1, total / d.checks))} of the time.`
       : d.failed ? 'This day did not load. Please try again.' : when === 'today' && past ? 'Nobody saw him on this day.' : when === 'today' ? 'No sightings yet today. The map fills in while his light is on, from 7 am to 10 pm in Calgary.' : 'The map is new. It fills in while his light is on, from 7 am to 10 pm in Calgary.';
@@ -113,7 +113,7 @@
       try { const d = loaded[x] || await oneDay(x); if (mine === asked) show(x, d); } catch { if (mine === asked) show(x, null); }
     };
     older.onclick = () => go(1); newer.onclick = () => go(-1);
-    box.hidden = days.length < 2; draw();
+    box.hidden = false; box.nextElementSibling.hidden = days.length > 1; draw();
   }
   function setDays(d) {
     stepper('snail-days', 'Last 24 hours', (d.days || []).filter((x) => x !== d.day), (x, got) => {
@@ -122,7 +122,7 @@
       snail(got ? got.snail : [], true);
       if (!got) $('snail-say').textContent = 'This day did not load. Please try again.';
     });
-    stepper('fish-days', 'Today', (d.fishDays || []).filter((x) => x !== d.day), (x, got) => { data.today = x ? (got ? got.fish : { failed: true }) : d.live; past = x; when = 'today'; draw(); });
+    stepper('fish-days', 'Today, ' + dayName(d.day), (d.fishDays || []).filter((x) => x !== d.day), (x, got) => { data.today = x ? (got ? got.fish : { failed: true }) : d.live; past = x; when = 'today'; draw(); });
   }
   $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));
