@@ -26,7 +26,7 @@
     const total = rows.reduce((n, r) => n + r[1], 0), max = rows.length ? rows[0][1] : 1;
     const known = rows.filter((r) => r[0] !== 'XX').length;
     $('visits').textContent = total.toLocaleString('en') + (total === 1 ? ' visit' : ' visits');
-    $('places').textContent = total ? 'from ' + known + (known === 1 ? ' country' : ' countries') : 'Counting has just started.';
+    $('places').textContent = total ? 'from ' + known + (known === 1 ? ' country' : ' countries') : range === 'today' ? 'No visits yet today.' : 'No visits yet.';
     for (const c in land) land[c].setAttribute('class', (data[range] || {})[c] ? 'on' : '');
     pins.replaceChildren();
     rows.forEach(([c, n]) => {
@@ -106,6 +106,7 @@
       const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
       d.visits[first] += Math.max(0, sum(d.all) - sum(d.visits));
     }
+    if (first === d.days.length - 1) d.today = d.all; // on that first day, all visits are today's
     data = d; draw(); drawDays(); drawToday();
   }).catch(() => { const p = $('problem'); p.hidden = false; p.textContent = 'The numbers can’t load right now. Please try again later.';
     $('places').textContent = ''; $('readout').textContent = ''; });
