@@ -11,6 +11,7 @@ What it does:
       - light off / too dark  -> "Zzz..."
   * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
+  * Counts where Picasso is, for the website's "Favourite spots" page.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -27,6 +28,7 @@ Test without the camera:
 import json
 import os
 import random
+import secrets
 import subprocess
 import sys
 import threading
@@ -467,6 +469,59 @@ class Talker(threading.Thread):
             time.sleep(1)
 
 
+# ---------------------------------------------------------------- favourite spots
+class SpotMap:
+    """Counts where Picasso is, on a 16 x 12 grid, for the website's /tank page.
+    Looks every 2 seconds in the daytime and sends the counts every 10 minutes."""
+    COLS, ROWS, EVERY = 16, 12, 600
+
+    def __init__(self, key_file=None):
+        path = key_file or os.path.expanduser('~/.picasso-pi-key')
+        try:
+            with open(path) as f:
+                self.key = f.read().strip()
+        except OSError:
+            self.key = ''
+        if len(self.key) < 32:                     # first time: make this Pi's own secret
+            self.key = secrets.token_hex(24)
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
+                f.write(self.key)
+        self.lock = threading.Lock()
+        self.cells, self.checks = [0] * (self.COLS * self.ROWS), 0
+        self.next_look, self.next_send = 0, time.time() + self.EVERY
+
+    def look(self, finder, now, night):
+        if now < self.next_look:
+            return
+        self.next_look = now + 2
+        if not night and not finder.dark:
+            with self.lock:
+                if self.checks < 40000:            # stop counting if the website is away for very long
+                    self.checks += 1
+                    if finder.pos is not None and now - finder.seen_at < 1.5:   # really seen now, not remembered
+                        c = min(self.COLS - 1, max(0, int(finder.pos[0] * self.COLS / W)))
+                        r = min(self.ROWS - 1, max(0, int(finder.pos[1] * self.ROWS / H)))
+                        self.cells[r * self.COLS + c] += 1
+        if now >= self.next_send:
+            self.next_send = now + self.EVERY
+            if self.checks:
+                threading.Thread(target=self.send, daemon=True).start()
+
+    def send(self):
+        with self.lock:
+            cells, checks = list(self.cells), self.checks
+        try:
+            body = json.dumps({'key': self.key, 'cells': cells, 'checks': checks}).encode()
+            req = urllib.request.Request(SITE + '/api/tank', data=body, method='POST',
+                                         headers={'Content-Type': 'application/json', 'User-Agent': 'picasso-pi'})
+            urllib.request.urlopen(req, timeout=10).close()
+            with self.lock:                        # sent: take away only what was sent
+                self.cells = [a - b for a, b in zip(self.cells, cells)]
+                self.checks -= checks
+        except Exception as e:
+            log('could not send favourite spots (will try again):', e)
+
+
 # ---------------------------------------------------------------- test pictures
 SNAPS = os.environ.get('FISH_SNAPS', '1') != '0'
 SNAP_DIR = os.path.expanduser(os.environ.get('FISH_SNAP_DIR', '~/picasso-snaps'))
@@ -550,6 +605,12 @@ def main():
     log('streaming to YouTube with the talking bubble')
     Talker(finder, speech).start()
 
+    try:
+        spots = SpotMap()
+    except Exception as e:      # never let this stop the stream
+        log('favourite spots are off:', e)
+        spots = None
+
     next_report = 0
     try:
         while ff.poll() is None:
@@ -557,6 +618,8 @@ def main():
             try:
                 buf = picam2.capture_buffer('lores')
                 finder.update(*split_yuv420(buf, stride))
+                if spots:
+                    spots.look(finder, time.time(), is_night())
             except Exception as e:
                 log('finder error:', e)
             if t >= next_report:
