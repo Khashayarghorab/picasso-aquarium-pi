@@ -14,6 +14,7 @@ What it does:
   * Counts where Picasso is, for the website's "Favourite spots" page.
   * Looks for the snail (a small dark spot that crawls slowly) and follows its path.
   * Every 15 minutes the snail says something too, but ONLY when it is in the picture.
+    While it talks, its path of the last hour is drawn on the video, then it fades away.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -23,6 +24,7 @@ Settings (in /etc/picasso-stream.env, all optional except the key):
   BITRATE=4500000        video bits per second
   SAY_EVERY_MIN=5        minutes between Picasso's own sayings
   SNAIL_EVERY_MIN=15     minutes between the snail's sayings (0 = the snail stays quiet)
+  SNAIL_PATH_MIN=60      how many minutes of its path to draw while it talks (0 = no path)
   PICASSO_SITE=https://picassos-aquarium.vercel.app
 
 Test without the camera:
@@ -51,6 +53,7 @@ LIGHT_OFF_HOUR, LIGHT_ON_HOUR = 22, 7
 SITE = os.environ.get('PICASSO_SITE', 'https://picassos-aquarium.vercel.app').rstrip('/')
 SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '5'))) * 60
 SNAIL_EVERY = max(0, int(os.environ.get('SNAIL_EVERY_MIN', '15'))) * 60
+SNAIL_PATH = max(0, int(os.environ.get('SNAIL_PATH_MIN', '60'))) * 60
 POLL_EVERY = 10             # seconds between checks for new website lines
 LINE_MAX_AGE = 180          # a website line waits at most 3 minutes for Picasso
 
@@ -387,6 +390,63 @@ MOVE_AFTER = int(os.environ.get('BUBBLE_MOVE_AFTER', '90'))  # px Picasso must m
 GLIDE = float(os.environ.get('BUBBLE_GLIDE', '0.05'))          # how fast it glides (0.08 was fast)
 
 
+class PathDrawing:
+    """The snail's path as a thin line. It draws itself from the oldest place to
+    the newest one, and fades away at the end. Only the pixels of the line are
+    touched, so it is light work for the Pi."""
+    GROW, FADE = 5.0, 1.5       # seconds
+    COLOUR = (255, 217, 120)
+
+    def __init__(self, points, pin):
+        k = 2                                   # drawn twice as big, then made smaller: smooth edges
+        pts = [(x * W / 640 * k, y * H / 480 * k) for _, x, y in points]
+        line, edge = Image.new('L', (W * k, H * k)), Image.new('L', (W * k, H * k))
+        when = Image.new('L', (W, H))           # which part of the path each pixel belongs to
+        d, e, o = ImageDraw.Draw(line), ImageDraw.Draw(edge), ImageDraw.Draw(when)
+        n = len(pts) - 1
+        for i in range(n):
+            a, b = pts[i], pts[i + 1]
+            strong, step = int(150 + 105 * (i + 1) / n), int(1 + 254 * i / n)
+            far = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+            if points[i + 1][0] - points[i][0] > 600 and far > 70 * k:      # nobody saw it here: only dots
+                spots = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in np.arange(0, 1, 18 * k / far)]
+            else:
+                spots = [b]
+                d.line([a, b], fill=strong, width=7 * k)
+                e.line([a, b], fill=strong // 2, width=13 * k)
+            for x, y in spots:
+                d.ellipse((x - 3.5 * k, y - 3.5 * k, x + 3.5 * k, y + 3.5 * k), fill=strong)
+                e.ellipse((x - 6.5 * k, y - 6.5 * k, x + 6.5 * k, y + 6.5 * k), fill=strong // 2)
+            o.line([(a[0] / k, a[1] / k), (b[0] / k, b[1] / k)], fill=step, width=24)
+        line, edge, when = np.asarray(line.reduce(k)), np.asarray(edge.reduce(k)), np.asarray(when)
+        strength = np.maximum(line, edge)
+        ys, xs = np.nonzero(strength > 6)
+        keep = np.hypot(xs - pin[0], ys - pin[1]) > 30          # never cover the snail
+        ys, xs = ys[keep], xs[keep]
+        step = when[ys, xs].copy()
+        step[step == 0] = 255                   # leftover edge pixels: last
+        order = np.argsort(step, kind='stable')
+        self.ys, self.xs = ys[order], xs[order]
+        self.step = step[order]
+        self.alpha = strength[self.ys, self.xs].astype(np.uint32)[:, None]
+        light = line[self.ys, self.xs].astype(np.uint32)[:, None]        # the dark edge keeps it readable on bright glass
+        self.rgb = np.array(self.COLOUR, np.uint32)[None, :] * light // np.maximum(self.alpha, 1)
+        self.start = time.time()
+
+    def hidden_by(self, x, y, w, h):
+        """How many pixels of the path a bubble at this place would cover."""
+        return int(np.count_nonzero((self.xs > x) & (self.xs < x + w) & (self.ys > y) & (self.ys < y + h)))
+
+    def draw(self, frame, now, until):
+        fade = min(1.0, (until - now) / self.FADE)
+        n = int(np.searchsorted(self.step, 1 + 255 * (now - self.start) / self.GROW, side='right'))
+        if fade <= 0 or n == 0:
+            return
+        ys, xs = self.ys[:n], self.xs[:n]
+        a = self.alpha[:n] * int(256 * fade) >> 8
+        frame[ys, xs, :3] = (frame[ys, xs, :3] * (255 - a) + self.rgb[:n] * a) // 255
+
+
 class Speech:
     """What is on screen now, and where."""
     def __init__(self):
@@ -398,8 +458,10 @@ class Speech:
         self.target = None          # fish position (video pixels)
         self.pin = None             # the snail's place, when the snail is talking
         self.cur = None             # smoothed bubble anchor
+        self.path = None            # the snail's path, while it talks
+        self.place = None           # (above, x): where the bubble hides the path least
 
-    def show(self, text, style, seconds, anchored, pin=None):
+    def show(self, text, style, seconds, anchored, pin=None, path=None):
         body, fill = make_bubble(text, style)
         tails = (make_tail(fill, True), make_tail(fill, False))
         with self.lock:
@@ -409,7 +471,23 @@ class Speech:
             self.cur = None
             self.target = None
             self.pin = pin
+            self.path = path
+            self.place = self._best_place(body) if path is not None else None
         log('The snail says:' if pin else 'Picasso says:', text)
+
+    def _best_place(self, b):
+        fx, fy = self.pin
+        best = None
+        for above in (True, False):
+            y = fy - 62 - b.h if above else fy + 62
+            if y < 10 or y > H - b.h - 10:
+                continue
+            for part in (.5, .15, .85):                  # tail in the middle, near the left or near the right
+                x = min(max(fx - b.w * part, 10), W - b.w - 10)
+                cost = self.path.hidden_by(x, y, b.w, b.h) + (0 if part == .5 else 200)
+                if best is None or cost < best[0]:
+                    best = (cost, above, x)
+        return best and best[1:]
 
     def busy(self):
         return time.time() < self.until + 4      # 4 s quiet gap between bubbles
@@ -417,9 +495,11 @@ class Speech:
     def draw(self, frame, fish):
         with self.lock:
             if self.body is None or time.time() > self.until:
-                self.body = None
+                self.body = self.path = None
                 return
             b = self.body
+            if self.path is not None:
+                self.path.draw(frame, time.time(), self.until)
             if self.pin is not None:
                 fish = self.pin
             # Every bubble follows Picasso while he is in the picture. If he swims
@@ -442,10 +522,10 @@ class Speech:
                 self.cur[1] += (ty - self.cur[1]) * GLIDE
             fx, fy = self.cur
             gap = 70 if self.pin is None else 34         # space between fish and tail tip
-            above = fy - gap - 28 - b.h >= 10
+            above = self.place[0] if self.place else fy - gap - 28 - b.h >= 10
             by = fy - gap - 28 - b.h if above else fy + gap + 28
             by = min(max(by, 10), H - b.h - 10)
-            bx = min(max(fx - b.w / 2, 10), W - b.w - 10)
+            bx = self.place[1] if self.place else min(max(fx - b.w / 2, 10), W - b.w - 10)
             tail = self.tails[0] if above else self.tails[1]
             tx_ = min(max(fx - 14, bx + 30), bx + b.w - 70)
             b.draw(frame, bx, by)
@@ -526,7 +606,14 @@ class Talker(threading.Thread):
         at = self.snail.seen if self.snail else None
         if SNAIL_EVERY and now >= self.next_snail and not sleeping and at and now - at[2] < 60:
             self.next_snail = now + SNAIL_EVERY
-            self.speech.show(self.bags['snail'].pick(), 'snail', 20, anchored=True, pin=(at[0] * W / 640, at[1] * H / 480))
+            pin, path = (at[0] * W / 640, at[1] * H / 480), None
+            try:
+                trail = [q for q in list(self.snail.trail) if now - q[0] < SNAIL_PATH]
+                if len(trail) >= 4:
+                    path = PathDrawing(trail, pin)
+            except Exception as e:      # the bubble is more important than the path
+                log('could not draw the path:', e)
+            self.speech.show(self.bags['snail'].pick(), 'snail', 20, anchored=True, pin=pin, path=path)
 
     def run(self):
         while True:
@@ -569,6 +656,7 @@ class SnailFinder:
         self.glass = 0              # looks in a row on plain glass
         self.anchor = None
         self.points = []            # [time, x, y], waiting to be sent to the website
+        self.trail = []             # [time, x, y] of the last hour, to draw on the video
 
     @staticmethod
     def _sums(m):
@@ -677,6 +765,9 @@ class SnailFinder:
         last = self.points[-1] if self.points else None
         if last is None or q[0] - last[0] >= 600 or np.hypot(q[1] - last[1], q[2] - last[2]) > 8:
             self.points = (self.points + [q])[-50:]
+        last = self.trail[-1] if self.trail else None
+        if last is None or np.hypot(q[1] - last[1], q[2] - last[2]) > 5:
+            self.trail = [t for t in self.trail if q[0] - t[0] < max(SNAIL_PATH, 60)] + [q]
 
 
 # ---------------------------------------------------------------- favourite spots
