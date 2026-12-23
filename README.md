@@ -66,8 +66,7 @@ Secret settings live only in Vercel (Project > Settings > Environment Variables)
 - `KOFI_VERIFICATION_TOKEN`: from Ko-fi webhooks
 - `KV_REST_API_URL`, `KV_REST_API_TOKEN`: from the Upstash Redis database
 - `AI_GATEWAY_API_KEY`: for Picasso's short answers on the video
-- `PI_TOKEN` (optional): lets the Pi save what people ask
 
 ## Privacy
 
-The site keeps no names or emails. It stores only gift totals per wish, a daily limit of 40 messages per visitor, and Picasso's last 10 short video answers (never the visitor's name or exact words). If `PI_TOKEN` is set, messages to Picasso are also saved on the owner's Raspberry Pi, without a name or address, and deleted from the website's database (after 7 days at most). It also keeps a random tab id for about 2 minutes for the live count. For the statistics page it counts visits per country, and keeps a scrambled network code for 2 days so one network is not counted twice in a day.
+The site keeps no names or emails. It stores only gift totals per wish, a daily limit of 40 messages per visitor, and Picasso's last 10 short video answers (never the visitor's name or exact words), and a random tab id for about 2 minutes for the live count. For the statistics page it counts visits per country, and keeps a scrambled network code for 2 days so one network is not counted twice in a day.
