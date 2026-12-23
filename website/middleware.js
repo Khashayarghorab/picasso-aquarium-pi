@@ -3,6 +3,7 @@
 //   GET  /api/totals  -> the website reads the money raised per wish
 //   GET/POST /api/focus  -> minutes people focused with Picasso today (all visitors together)
 //   GET/POST /api/snack  -> pretend snacks visitors gave the cartoon Picasso today
+//   GET/POST /api/visits -> visits per country, for the /statistics page (only the country is counted)
 //   POST /api/presence <- each open page says "I'm here" every 30 s; returns how many pages are open
 //                         (only a random tab id and a time are kept, for about 2 minutes)
 // Needs these settings in Vercel (Project > Settings > Environment Variables):
@@ -12,7 +13,7 @@
 
 import chatApi, { videoLines, videoStatus, videoReport } from './chat-api.js';
 
-export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks', '/api/video-lines'] };
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks', '/api/video-lines', '/api/visits'] };
 
 // Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
 const WISHES = {
@@ -244,6 +245,36 @@ async function snackApi(request) {
   } catch { return json({ snacks: 0 }, 503); }
 }
 
+// Visits per country, for /statistics. Vercel tells us the visitor's country.
+// Each network counts once a day. To know that, a one-way code (not the address) is kept for 2 days.
+async function visitsApi(request) {
+  const run = store();
+  if (!run) return json({ ready: false }, 503);
+  const day = picassoDay(), monthKey = 'visits:' + day.slice(0, 7);
+  try {
+    if (request.method === 'POST') {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== new URL(request.url).origin) return json({ error: 'origin' }, 403);
+      const seenKey = 'visit-seen:' + day + ':' + await visitorCode(request, day);
+      const [seen] = await run([['SET', seenKey, '1', 'NX', 'EX', '172800']]);
+      if (seen?.result === 'OK') {
+        const raw = (request.headers.get('x-vercel-ip-country') || '').toUpperCase();
+        const country = /^[A-Z]{2}$/.test(raw) ? raw : 'XX';
+        await run([['HINCRBY', monthKey, country, 1], ['EXPIRE', monthKey, 34560000], ['HINCRBY', 'visits:all', country, 1]]);
+      }
+      return json({ ok: true }, 200, { 'Cache-Control': 'no-store' });
+    }
+    if (request.method !== 'GET') return json({ error: 'method' }, 405);
+    const out = await run([['HGETALL', monthKey], ['HGETALL', 'visits:all']]);
+    const read = (res) => {
+      const r = res?.result || [], o = {};
+      for (let i = 0; i + 1 < r.length; i += 2) if (/^[A-Z]{2}$/.test(r[i])) o[r[i]] = Number(r[i + 1]) || 0;
+      return o;
+    };
+    return json({ ready: true, month: read(out[0]), all: read(out[1]) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+  } catch { return json({ ready: false }, 503); }
+}
+
 export default async function middleware(request) {
   const path = new URL(request.url).pathname;
   if (path === '/api/totals' && request.method === 'GET') return totals();
@@ -251,6 +282,7 @@ export default async function middleware(request) {
   if (path === '/api/chat') return chatApi.fetch(request);
   if (path === '/api/presence' && request.method === 'POST') return presence(request);
   if (path === '/api/presence' && request.method === 'GET') return presenceCount();
+  if (path === '/api/visits') return visitsApi(request);
   if (path === '/api/focus') return focusApi(request);
   if (path === '/api/snack') return snackApi(request);
   if (path === '/api/thanks' && request.method === 'GET') return thanksList();
