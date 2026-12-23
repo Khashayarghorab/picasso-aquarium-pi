@@ -326,10 +326,13 @@ async function tankApi(request) {
   const day = picassoDay();
   const parse = (x) => { try { return JSON.parse(x) || {}; } catch { return {}; } };
   const clean = (o) => ({ cells: Array.from({ length: CELLS }, (_, i) => Number(o?.cells?.[i]) || 0), checks: Number(o?.checks) || 0 });
+  // The snail: [seconds, x, y] on a 640 x 480 picture. Shown: the last day, or at least the last place.
+  const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
+  const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
   try {
     if (request.method === 'GET') {
       const [res] = await run([['GET', 'tank:map']]), saved = parse(res?.result);
-      return json({ ready: true, today: clean(saved.day === day ? saved.today : null), all: clean(saved.all) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+      return json({ ready: true, today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const raw = await request.text();
@@ -338,6 +341,8 @@ async function tankApi(request) {
     if (typeof d.key !== 'string' || d.key.length < 32 || d.key.length > 100 || !whole(d.checks) || d.checks < 1
       || !Array.isArray(d.cells) || d.cells.length !== CELLS || !d.cells.every(whole)
       || d.cells.reduce((a, b) => a + b, 0) > d.checks) return json({ error: 'bad_request' }, 400);
+    const now = Date.now() / 1000, snail = d.snail === undefined ? [] : d.snail;
+    if (!Array.isArray(snail) || snail.length > 60 || !snail.every((p) => point(p) && p[0] > now - 172800 && p[0] < now + 600)) return json({ error: 'bad_request' }, 400);
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('picasso-pi:' + d.key));
     const code = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
     const [, owner, res] = await run([['SET', 'tank:owner', code, 'NX', 'EX', 2592000], ['GET', 'tank:owner'], ['GET', 'tank:map']]);
@@ -345,7 +350,7 @@ async function tankApi(request) {
     const saved = parse(res?.result);
     const add = (o) => { const c = clean(o); return { cells: c.cells.map((n, i) => n + d.cells[i]), checks: c.checks + d.checks }; };
     await run([
-      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all) })],
+      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-200) })],
       ['EXPIRE', 'tank:owner', 2592000]
     ]);
     return json({ ok: true });

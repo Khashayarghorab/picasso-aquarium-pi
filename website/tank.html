@@ -12,19 +12,20 @@
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
   <link rel="stylesheet" href="/shell.css?v=3">
-  <link rel="stylesheet" href="/pages.css?v=3">
+  <link rel="stylesheet" href="/pages.css?v=4">
 </head>
 <body>
   <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37"><span>Picasso’s <em>Aquarium</em></span></a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about">About</a><a href="/tank" aria-current="page">Spots</a><a href="/diary">Diary</a><a href="/betta-care">Care</a><a href="/build">Build</a><a href="/statistics">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
     <div class="top"><h1>His favourite <em>spots.</em></h1><p class="lead" id="say" role="status" style="min-height:3em">Loading the map…</p></div>
-    <div class="map"><div><div class="view"><img src="/photos/tank-view.jpg" alt="Picasso’s tank, seen from the live camera" width="640" height="480"><canvas id="heat" width="320" height="240" aria-hidden="true"></canvas><svg id="ring" viewBox="0 0 640 480" aria-hidden="true"></svg></div><div class="scale"><span>A little</span><i></i><span>A lot</span></div></div>
+    <div class="map"><div><div class="view"><img src="/photos/tank-view.jpg" alt="Picasso’s tank, seen from the live camera" width="640" height="480"><canvas id="heat" width="320" height="240" aria-hidden="true"></canvas><svg id="ring" viewBox="0 0 640 480" aria-hidden="true"></svg><svg id="snail" viewBox="0 0 640 480" aria-hidden="true" style="pointer-events:none"></svg></div><div class="scale"><span>A little</span><i></i><span>A lot</span></div></div>
       <div><div class="seg" role="group" aria-label="Time"><button type="button" data-when="today" aria-pressed="true">Today</button><button type="button" data-when="all" aria-pressed="false">All time</button></div><ul class="zones" id="zones"></ul></div></div>
-    <section><h2>How it works</h2><p class="lead">The computer beside the tank looks for his blue and red every 2 seconds, and marks the place. It can miss him in dark corners or behind plants. At night it rests too.</p></section>
+    <section><h2>Where is the snail?</h2><p class="lead" id="snail-say">Not found yet. The computer can see the snail when it sits on the glass.</p></section>
+    <section><h2>How it works</h2><p class="lead">The computer beside the tank looks for his blue and red every 2 seconds, and marks the place. It can miss him in dark corners or behind plants. Once a minute it also looks for a small dark shell on the glass. At night it rests too.</p></section>
   </main>
   <footer class="foot"><a class="next" href="/diary"><img src="/photos/near-the-top.jpg" alt="" loading="lazy"><span>Next<b>Picasso’s diary</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
-  <script src="/shell.js?v=2" defer></script>
-  <script src="/tank.js?v=2" defer></script>
+  <script src="/shell.js?v=3" defer></script>
+  <script src="/tank.js?v=3" defer></script>
   <script src="/visit.js?v=2" defer></script>
 </body>
 </html>

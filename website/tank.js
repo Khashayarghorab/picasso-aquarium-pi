@@ -59,9 +59,19 @@
     }));
     ring(picked);
   }
+  // The snail: a dotted line for its last day, and a small picture where it was last seen.
+  function snail(list) {
+    if (!list || !list.length) return;
+    const [t, x, y] = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+    const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
+    const ago = min < 2 ? 'just now' : min < 60 ? n(min, 'minute') : min < 1440 ? n(Math.round(min / 60), 'hour') : n(Math.round(min / 1440), 'day');
+    const where = `${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}`;
+    $('snail-say').textContent = `On the glass, ${where}. Last seen ${ago}.`;
+    $('snail').innerHTML = `<polyline points="${list.map((p) => p[1] + ',' + p[2]).join(' ')}"/><g transform="translate(${x} ${y})"><circle class="spot" r="24"/><path class="body" d="M-14 9Q-15 5-10 5H8q2-1 2-6 0-4 3-4 4 0 4 5 0 9-8 9H-12Q-14 9-14 9Z"/><path class="body" d="M12-4l-1-6M15-4l3-5" fill="none"/><circle class="shell" cx="-2" cy="-1" r="8.5"/><path class="curl" d="M-2-1q3-2 3 1t-5 2-4-6 7-4 5 5"/></g>`;
+  }
   $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));
   draw();
-  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
+  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; snail(d.snail); if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
     .catch(() => { $('say').textContent = 'The map did not load. Refresh the page to try again.'; });
 })();
