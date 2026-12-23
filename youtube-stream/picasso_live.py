@@ -13,6 +13,7 @@ What it does:
     It is shown next to Picasso, but ONLY when he is in the picture.
   * Counts where Picasso is, for the website's "Favourite spots" page.
   * Looks for the snail (a small dark spot that crawls slowly) and follows its path.
+  * Every 15 minutes the snail says something too, but ONLY when it is in the picture.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -21,6 +22,7 @@ Settings (in /etc/picasso-stream.env, all optional except the key):
   CAM_EV=0.5             camera brightness (0 = normal, 1 = brighter)
   BITRATE=4500000        video bits per second
   SAY_EVERY_MIN=5        minutes between Picasso's own sayings
+  SNAIL_EVERY_MIN=15     minutes between the snail's sayings (0 = the snail stays quiet)
   PICASSO_SITE=https://picassos-aquarium.vercel.app
 
 Test without the camera:
@@ -48,6 +50,7 @@ TZ = ZoneInfo('America/Edmonton')
 LIGHT_OFF_HOUR, LIGHT_ON_HOUR = 22, 7
 SITE = os.environ.get('PICASSO_SITE', 'https://picassos-aquarium.vercel.app').rstrip('/')
 SAY_EVERY = max(1, int(os.environ.get('SAY_EVERY_MIN', '5'))) * 60
+SNAIL_EVERY = max(0, int(os.environ.get('SNAIL_EVERY_MIN', '15'))) * 60
 POLL_EVERY = 10             # seconds between checks for new website lines
 LINE_MAX_AGE = 180          # a website line waits at most 3 minutes for Picasso
 
@@ -111,6 +114,38 @@ FUN = [
     "Fish fact: I can breathe air from the top. Pretty cool, right?",
     "Fish fact: bettas build bubble nests. I'm a great builder!",
     "Be right back! Just swimming some laps.",
+]
+SNAIL = [
+    "I started this trip yesterday. Almost there.",
+    "Slow is still moving.",
+    "Picasso swam past me again. I am not jealous.",
+    "I carry my home with me. No rent!",
+    "One small step. That was my whole morning.",
+    "I clean the glass, so you can see him better. You're welcome.",
+    "No hurry. The work will wait for you. So will I.",
+    "I am not late. I am a snail.",
+    "Fast is nice. Finished is better.",
+    "This is me running.",
+    "Look back. You came further than you think.",
+    "Nobody sees me move. But I am always somewhere new.",
+    "Do one thing. Then rest. Then one more thing.",
+    "Picasso gets the fans. I get the snacks on the glass.",
+    "I had a big plan today: the other side of the glass.",
+    "Breathe. We have time.",
+    "My top speed is a secret. It is not a big secret.",
+    "Small steps leave a long path.",
+    "You are working. I am crawling. Good team!",
+    "I never skip a step. I can't.",
+    "Be like a snail: slow, calm, and a little shiny.",
+    "I saw your hard work. I was here the whole time.",
+    "If you are tired, go inside your shell for five minutes.",
+    "I will get there. You will too.",
+    "Racing? No, thank you. I am enjoying the view.",
+    "Today I crossed a whole leaf. Celebrate small wins!",
+    "Don't look at the fast ones. Look at your own path.",
+    "Hello from the slow side of the tank.",
+    "I was going to say something faster. Too late.",
+    "Still here. Still going. How about you?",
 ]
 SLEEP = [
     "Zzz... zzz...",
@@ -284,6 +319,7 @@ STYLES = {
     'talk': ((255, 255, 255, 236), (20, 32, 52), (37, 99, 235)),
     'fun':  ((255, 248, 225, 236), (60, 40, 10), (200, 110, 20)),
     'zzz':  ((18, 30, 64, 225), (215, 225, 255), (150, 175, 255)),
+    'snail': ((92, 58, 32, 236), (255, 243, 224), (255, 200, 130)),
 }
 
 
@@ -309,8 +345,10 @@ class Sprite:
 
 def make_bubble(text, style):
     fill, ink, name_ink = STYLES[style]
-    font, head = load_font(30), load_font(22)
-    pad, max_w, radius = 22, 470, 26
+    small = style == 'snail'                 # a small animal has a small bubble
+    name = {'zzz': 'Picasso (sleeping)', 'snail': 'The snail'}.get(style, 'Picasso')
+    font, head = (load_font(24), load_font(18)) if small else (load_font(30), load_font(22))
+    pad, max_w, radius = (18, 380, 20) if small else (22, 470, 26)
     probe = ImageDraw.Draw(Image.new('RGB', (1, 1)))
     words, lines, cur = text.split(), [], ''
     for wd in words:
@@ -323,17 +361,17 @@ def make_bubble(text, style):
     if cur:
         lines.append(cur)
     lines = lines[:4]
-    line_h = 38
-    text_w = max([probe.textlength(l, font=font) for l in lines] + [probe.textlength('Picasso', font=head)])
+    line_h, head_h = (31, 23) if small else (38, 28)
+    text_w = max([probe.textlength(l, font=font) for l in lines] + [probe.textlength(name, font=head)])
     w = int(text_w + pad * 2)
-    h = int(pad + 28 + line_h * len(lines) + pad - 6)
+    h = int(pad + head_h + line_h * len(lines) + pad - 6)
     img = Image.new('RGBA', (w + 8, h + 8), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((6, 7, w + 6, h + 7), radius, fill=(0, 0, 0, 70))   # soft shadow
     d.rounded_rectangle((2, 2, w + 2, h + 2), radius, fill=fill)
-    d.text((pad + 2, pad - 4), 'Picasso' if style != 'zzz' else 'Picasso (sleeping)', font=head, fill=name_ink)
+    d.text((pad + 2, pad - 4), name, font=head, fill=name_ink)
     for i, l in enumerate(lines):
-        d.text((pad + 2, pad + 26 + i * line_h), l, font=font, fill=ink)
+        d.text((pad + 2, pad + head_h - 2 + i * line_h), l, font=font, fill=ink)
     return Sprite(np.asarray(img)), fill
 
 
@@ -358,9 +396,10 @@ class Speech:
         self.until = 0.0
         self.anchored = False
         self.target = None          # fish position (video pixels)
+        self.pin = None             # the snail's place, when the snail is talking
         self.cur = None             # smoothed bubble anchor
 
-    def show(self, text, style, seconds, anchored):
+    def show(self, text, style, seconds, anchored, pin=None):
         body, fill = make_bubble(text, style)
         tails = (make_tail(fill, True), make_tail(fill, False))
         with self.lock:
@@ -369,7 +408,8 @@ class Speech:
             self.anchored = anchored
             self.cur = None
             self.target = None
-        log('Picasso says:', text)
+            self.pin = pin
+        log('The snail says:' if pin else 'Picasso says:', text)
 
     def busy(self):
         return time.time() < self.until + 4      # 4 s quiet gap between bubbles
@@ -380,6 +420,8 @@ class Speech:
                 self.body = None
                 return
             b = self.body
+            if self.pin is not None:
+                fish = self.pin
             # Every bubble follows Picasso while he is in the picture. If he swims
             # out, it stays where he was last seen. If he was never seen, it sits
             # in the bottom-left corner.
@@ -399,7 +441,7 @@ class Speech:
                 self.cur[0] += (tx - self.cur[0]) * GLIDE
                 self.cur[1] += (ty - self.cur[1]) * GLIDE
             fx, fy = self.cur
-            gap = 70                                     # space between fish and tail tip
+            gap = 70 if self.pin is None else 34         # space between fish and tail tip
             above = fy - gap - 28 - b.h >= 10
             by = fy - gap - 28 - b.h if above else fy + gap + 28
             by = min(max(by, 10), H - b.h - 10)
@@ -417,13 +459,14 @@ def is_night():
 
 
 class Talker(threading.Thread):
-    def __init__(self, finder, speech):
+    def __init__(self, finder, speech, snail=None):
         super().__init__(daemon=True)
-        self.finder, self.speech = finder, speech
-        self.bags = {'talk': Bag(MOTIVATION), 'fun': Bag(FUN), 'zzz': Bag(SLEEP)}
+        self.finder, self.speech, self.snail = finder, speech, snail
+        self.bags = {'talk': Bag(MOTIVATION), 'fun': Bag(FUN), 'zzz': Bag(SLEEP), 'snail': Bag(SNAIL)}
         self.queue = []
         self.last_t = int(time.time() * 1000)   # ignore lines from before we started
         self.next_say = time.time() + 60        # first saying after 1 minute
+        self.next_snail = time.time() + 180     # the snail waits a little longer
         self.next_poll = 0
 
     def poll(self):
@@ -478,6 +521,12 @@ class Talker(threading.Thread):
                 self.speech.show(self.bags['fun'].pick(), 'fun', 20, anchored=False)
             else:
                 self.speech.show(self.bags['talk'].pick(), 'talk', 20, anchored=False)
+            return
+        # The snail: only when it was really seen a moment ago. If not, it stays quiet and tries again.
+        at = self.snail.seen if self.snail else None
+        if SNAIL_EVERY and now >= self.next_snail and not sleeping and at and now - at[2] < 60:
+            self.next_snail = now + SNAIL_EVERY
+            self.speech.show(self.bags['snail'].pick(), 'snail', 20, anchored=True, pin=(at[0] * W / 640, at[1] * H / 480))
 
     def run(self):
         while True:
@@ -513,6 +562,7 @@ class SnailFinder:
 
     def __init__(self):
         self.next_look = 0
+        self.seen = None            # (x, y, time) where it was last seen, in 640x480 pixels
         self.tank = None            # the learned picture (brightness)
         self.track = []             # [time, x, y] of the spot we follow
         self.real = False           # True when we believe the track is the snail
@@ -620,6 +670,7 @@ class SnailFinder:
                 return None
         self._keep(self.track[-1])
         self.track = self.track[-30:]
+        self.seen = (p[0], p[1], now)
         return p
 
     def _keep(self, q):
@@ -768,13 +819,13 @@ def main():
     encoder = H264Encoder(bitrate=bitrate, repeat=True, iperiod=60)
     picam2.start_recording(encoder, FileOutput(ff.stdin))
     log('streaming to YouTube with the talking bubble')
-    Talker(finder, speech).start()
 
     try:
         spots = SpotMap()
     except Exception as e:      # never let this stop the stream
         log('favourite spots are off:', e)
         spots = None
+    Talker(finder, speech, spots.snail if spots else None).start()
 
     next_report, snail = 0, None
     try:
