@@ -182,6 +182,7 @@ async function presenceCount() {
   } catch { return json({ here: 0 }, 503); }
 }
 
+const KEEP_DAYS = 34560000; // daily totals are kept for 400 days, for /statistics
 // "Today" in Picasso's home town (Calgary), so the day resets at his midnight.
 function picassoDay() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date());
@@ -214,7 +215,7 @@ async function focusApi(request) {
         const [now] = await run([['GET', key]]);
         return json({ minutes: Number(now?.result) || 0 }, 429);
       }
-      const out = await run([['INCRBY', key, minutes], ['EXPIRE', key, 259200]]);
+      const out = await run([['INCRBY', key, minutes], ['EXPIRE', key, KEEP_DAYS]]);
       return json({ minutes: Number(out?.[0]?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
     }
     if (request.method !== 'GET') return json({ error: 'method' }, 405);
@@ -236,7 +237,7 @@ async function snackApi(request) {
         const [now] = await run([['GET', key]]);
         return json({ snacks: Number(now?.result) || 0, limit: true }, 429);
       }
-      const out = await run([['INCR', key], ['EXPIRE', key, 259200]]);
+      const out = await run([['INCR', key], ['EXPIRE', key, KEEP_DAYS]]);
       return json({ snacks: Number(out?.[0]?.result) || 0 }, 200, { 'Cache-Control': 'no-store' });
     }
     if (request.method !== 'GET') return json({ error: 'method' }, 405);
@@ -247,31 +248,69 @@ async function snackApi(request) {
 
 // Visits per country, for /statistics. Vercel tells us the visitor's country.
 // Each network counts once a day. To know that, a one-way code (not the address) is kept for 2 days.
+const BOTS = /bot|crawl|spider|headless|preview|lighthouse|vercel/i;
+function deviceOf(ua) { return /mobi|android|iphone|ipad|tablet/i.test(ua) ? 'phone' : 'computer'; }
+// Only a group name is kept, never the full address the visitor came from.
+function sourceOf(host, own) {
+  const h = String(host || '').toLowerCase().replace(/^www\./, '').slice(0, 100);
+  const is = (...names) => names.some((n) => h === n || h.endsWith('.' + n));
+  if (!h || h === own) return 'direct';
+  if (is('youtube.com', 'youtu.be')) return 'youtube';
+  if (/(^|\.)(google|bing|yahoo|duckduckgo|ecosia|brave)\./.test(h)) return 'search';
+  if (is('github.com')) return 'github';
+  if (is('ko-fi.com')) return 'kofi';
+  if (is('reddit.com', 'instagram.com', 'facebook.com', 't.co', 'x.com', 'tiktok.com', 'linkedin.com', 'lnkd.in', 'discord.com', 'telegram.org', 't.me')) return 'social';
+  return 'other';
+}
+// The last 30 dates in Picasso's home town, oldest first.
+function lastDays(today) {
+  const end = Date.parse(today + 'T12:00:00Z');
+  return Array.from({ length: 30 }, (_, i) => new Date(end - (29 - i) * 86400000).toISOString().slice(0, 10));
+}
 async function visitsApi(request) {
   const run = store();
   if (!run) return json({ ready: false }, 503);
   const day = picassoDay(), monthKey = 'visits:' + day.slice(0, 7);
   try {
     if (request.method === 'POST') {
-      const origin = request.headers.get('origin');
-      if (origin && origin !== new URL(request.url).origin) return json({ error: 'origin' }, 403);
+      const own = new URL(request.url), origin = request.headers.get('origin');
+      if (origin && origin !== own.origin) return json({ error: 'origin' }, 403);
+      const ua = request.headers.get('user-agent') || '';
+      if (BOTS.test(ua)) return json({ ok: true });
+      const body = await readBody(request);
       const seenKey = 'visit-seen:' + day + ':' + await visitorCode(request, day);
       const [seen] = await run([['SET', seenKey, '1', 'NX', 'EX', '172800']]);
       if (seen?.result === 'OK') {
         const raw = (request.headers.get('x-vercel-ip-country') || '').toUpperCase();
         const country = /^[A-Z]{2}$/.test(raw) ? raw : 'XX';
-        await run([['HINCRBY', monthKey, country, 1], ['EXPIRE', monthKey, 34560000], ['HINCRBY', 'visits:all', country, 1]]);
+        await run([
+          ['HINCRBY', monthKey, country, 1], ['EXPIRE', monthKey, KEEP_DAYS], ['HINCRBY', 'visits:all', country, 1],
+          ['INCR', 'visits-day:' + day], ['EXPIRE', 'visits-day:' + day, KEEP_DAYS],
+          ['HINCRBY', 'visits:device', deviceOf(ua), 1],
+          ['HINCRBY', 'visits:source', sourceOf(body?.from, own.hostname), 1]
+        ]);
       }
       return json({ ok: true }, 200, { 'Cache-Control': 'no-store' });
     }
     if (request.method !== 'GET') return json({ error: 'method' }, 405);
-    const out = await run([['HGETALL', monthKey], ['HGETALL', 'visits:all']]);
+    const days = lastDays(day), kinds = ['visits-day:', 'focus:', 'snacks:', 'answers:'];
+    const out = await run([
+      ['HGETALL', monthKey], ['HGETALL', 'visits:all'], ['HGETALL', 'visits:device'], ['HGETALL', 'visits:source'],
+      ['MGET', ...kinds.flatMap((k) => days.map((d) => k + d))],
+      ['ZCOUNT', PRESENCE_KEY, Date.now() - 150000, '+inf']
+    ]);
     const read = (res) => {
       const r = res?.result || [], o = {};
-      for (let i = 0; i + 1 < r.length; i += 2) if (/^[A-Z]{2}$/.test(r[i])) o[r[i]] = Number(r[i + 1]) || 0;
+      for (let i = 0; i + 1 < r.length; i += 2) o[r[i]] = Number(r[i + 1]) || 0;
       return o;
     };
-    return json({ ready: true, month: read(out[0]), all: read(out[1]) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+    const nums = (out[4]?.result || []).map((n) => Number(n) || 0);
+    const row = (i) => days.map((_, d) => nums[i * 30 + d] || 0);
+    return json({
+      ready: true, here: Number(out[5]?.result) || 0,
+      month: read(out[0]), all: read(out[1]), device: read(out[2]), source: read(out[3]),
+      days, visits: row(0), focus: row(1), snacks: row(2), answers: row(3)
+    }, 200, { 'Cache-Control': 'public, s-maxage=60' });
   } catch { return json({ ready: false }, 503); }
 }
 

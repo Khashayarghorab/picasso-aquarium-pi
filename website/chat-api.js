@@ -82,11 +82,14 @@ async function makeVideoLine(key, message) {
     if (!url || !token) return null;
     const t = Date.now();
     const item = JSON.stringify({ t, text: line });
+    const answersKey = 'answers:' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date());
     await fetch(url.replace(/\/$/, '') + '/pipeline', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify([['LPUSH', 'picasso:video:lines', item], ['LTRIM', 'picasso:video:lines', '0', '9'],
-        ['SET', 'picasso:video:st:' + t, 'waiting', 'EX', '3600']]),
+        ['SET', 'picasso:video:st:' + t, 'waiting', 'EX', '3600'],
+        // only a number for /statistics: how many answers today
+        ['INCR', answersKey], ['EXPIRE', answersKey, 34560000]]),
       signal: AbortSignal.timeout(4000)
     });
     return { t, line };
