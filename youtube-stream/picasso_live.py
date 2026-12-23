@@ -14,6 +14,9 @@ What it does:
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
+  FISH_SNAPS=0           stop saving a test picture every minute (~/picasso-snaps, newest 60)
+  FISH_MEMORY=10         seconds to remember where Picasso was
+  CAM_EV=0.5             camera brightness (0 = normal, 1 = brighter)
   BITRATE=4500000        video bits per second
   SAY_EVERY_MIN=5        minutes between Picasso's own sayings
   PICASSO_SITE=https://picassos-aquarium.vercel.app
@@ -132,55 +135,94 @@ class Bag:
 
 # ---------------------------------------------------------------- finding Picasso
 class FishFinder:
-    """Finds Picasso by his strong blue / violet body and red / pink fins.
+    """Finds Picasso in the tiny YUV picture (Y is 240x320, U and V are 120x160).
 
-    Works on the tiny YUV picture: Y is 240x320, U and V are 120x160.
-    Plants (green), rocks (white/grey), wood and walls (brown) have little blue
-    or red, so they do not count. A few checks in a row are needed before we
-    say "found", and he stays "found" for a short time if he flickers out.
+    Two ways, so it still works when he looks almost black in a dark corner:
+      1. Colour: his strong blue / violet body and red / pink fins.
+      2. Movement: the finder slowly learns what the empty tank looks like.
+         Something dark or bright that MOVES away from that picture is
+         probably Picasso. Stones and gravel are dark too, but they don't move.
+    A few checks in a row are needed before we say "found". After that he
+    stays "found" for a while (FISH_MEMORY seconds) even if he stops moving.
     """
-    BLUE_U = int(os.environ.get('FISH_BLUE', '30'))   # how blue a pixel must be (U - 128)
-    RED_V = int(os.environ.get('FISH_RED', '12'))     # how red a pixel must be (V - 128)
-    MIN_Y = 30         # ignore very dark pixels (dark pebbles, shadows)
-    MIN_PIXELS = 9     # coloured pixels needed in a 7x7 box
-    DARK_LEVEL = 28    # average brightness below this = lights off
+    BLUE_U = int(os.environ.get('FISH_BLUE', '30'))     # how blue a pixel must be (U - 128)
+    RED_V = int(os.environ.get('FISH_RED', '12'))       # how red a pixel must be (V - 128)
+    MOTION = int(os.environ.get('FISH_MOTION', '14'))   # how much brighter/darker than the empty tank
+    MEMORY = float(os.environ.get('FISH_MEMORY', '10')) # seconds to remember his last place
+    IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.1'))  # water surface ripples: ignore for movement
+    MIN_Y = 30          # colour: ignore very dark pixels (dark pebbles, shadows)
+    MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
+    MIN_MOVING = 14     # movement: moving pixels needed in a 7x7 box
+    DARK_LEVEL = 28     # average brightness below this = lights off
 
     def __init__(self):
         self.hits = []
         self.pos = None
-        self.seen_at = 0.0
+        self.how = ''
+        self.seen_at = -1e9
         self.dark = False
+        self.bg = None
         self.last_mask = None
+
+    @staticmethod
+    def _densest(mask, k=7):
+        """Where is the most 'on' pixels in a k x k box? -> (count, row, col)."""
+        m = mask.astype(np.int32)
+        ii = np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        box = ii[k:, k:] - ii[:-k, k:] - ii[k:, :-k] + ii[:-k, :-k]
+        by, bx = divmod(int(box.argmax()), box.shape[1])
+        return int(box[by, bx]), by + k // 2, bx + k // 2
+
+    @staticmethod
+    def _centre(mask, cy, cx):
+        y0, y1 = max(cy - 12, 0), cy + 13
+        x0, x1 = max(cx - 16, 0), cx + 17
+        ys, xs = np.nonzero(mask[y0:y1, x0:x1])
+        return ((xs.mean() + x0 + 0.5) * SCALE, (ys.mean() + y0 + 0.5) * SCALE)
 
     def update(self, Y, U, V, now=None):
         now = time.time() if now is None else now
+        h, w = U.shape
         self.dark = float(Y.mean()) < self.DARK_LEVEL
-        y = Y[: U.shape[0] * 2 : 2, : U.shape[1] * 2 : 2].astype(np.int16)
+        # brightness at the same size as U and V (average of each 2x2 block)
+        yf = Y[: h * 2, : w * 2].reshape(h, 2, w, 2).mean(axis=(1, 3)).astype(np.float32)
+
+        # 1. colour
         u = U.astype(np.int16) - 128
         v = V.astype(np.int16) - 128
         blue = u > self.BLUE_U                 # his blue / violet body
         red = (v > self.RED_V) & (u > -4)      # his red / pink fins (not brown or orange)
-        mask = (blue | red) & (y > self.MIN_Y)
-        self.last_mask = mask
-        found, spot = False, None
-        if not self.dark and mask.mean() < 0.2:
-            m = mask.astype(np.int32)
-            ii = np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-            k = 7
-            box = ii[k:, k:] - ii[:-k, k:] - ii[k:, :-k] + ii[:-k, :-k]
-            by, bx = divmod(int(box.argmax()), box.shape[1])
-            if box[by, bx] >= self.MIN_PIXELS:
-                cy, cx = by + k // 2, bx + k // 2
-                y0, y1 = max(cy - 12, 0), cy + 13
-                x0, x1 = max(cx - 16, 0), cx + 17
-                ys, xs = np.nonzero(mask[y0:y1, x0:x1])
-                spot = ((xs.mean() + x0 + 0.5) * SCALE, (ys.mean() + y0 + 0.5) * SCALE)
-                found = True
+        colour = (blue | red) & (yf > self.MIN_Y)
+
+        # 2. movement against the learned empty tank
+        if self.bg is None or self.bg.shape != yf.shape:
+            self.bg = yf.copy()
+        diff = np.abs(yf - self.bg)
+        moving = diff > self.MOTION
+        moving[: int(h * self.IGNORE_TOP)] = False
+        if moving.mean() > 0.15:               # the light changed: learn the tank again
+            self.bg = yf.copy()
+            moving[:] = False
+        still = ~moving
+        self.bg[still] += 0.03 * (yf[still] - self.bg[still])      # learn quickly where nothing moves
+        self.bg[moving] += 0.002 * (yf[moving] - self.bg[moving])  # and very slowly where something does
+
+        self.last_mask = colour | moving
+        found, spot, how = False, None, ''
+        if not self.dark:
+            if colour.mean() < 0.2:
+                n, cy, cx = self._densest(colour)
+                if n >= self.MIN_PIXELS:
+                    found, spot, how = True, self._centre(colour, cy, cx), 'colour'
+            if not found:
+                n, cy, cx = self._densest(moving)
+                if n >= self.MIN_MOVING:
+                    found, spot, how = True, self._centre(moving, cy, cx), 'moving'
         self.hits = (self.hits + [found])[-5:]
         if found and sum(self.hits) >= 3:
-            self.pos, self.seen_at = spot, now
-        if now - self.seen_at > 2.5:
-            self.pos = None
+            self.pos, self.how, self.seen_at = spot, how, now
+        if now - self.seen_at > self.MEMORY:
+            self.pos, self.how = None, ''
         return self.pos
 
 
@@ -398,6 +440,32 @@ class Talker(threading.Thread):
             time.sleep(1)
 
 
+# ---------------------------------------------------------------- test pictures
+SNAPS = os.environ.get('FISH_SNAPS', '1') != '0'
+SNAP_DIR = os.path.expanduser(os.environ.get('FISH_SNAP_DIR', '~/picasso-snaps'))
+SNAP_KEEP = 60
+
+
+def save_snap(frame, finder):
+    """Save one small picture with a red circle where the finder thinks Picasso is.
+    Only the newest 60 are kept, so the memory card never fills up."""
+    img = Image.fromarray(np.ascontiguousarray(frame[:, :, :3])).resize((640, 480))
+    d = ImageDraw.Draw(img)
+    if finder.pos is not None:
+        x, y = finder.pos[0] / 2, finder.pos[1] / 2
+        d.ellipse((x - 30, y - 30, x + 30, y + 30), outline=(255, 50, 50), width=4)
+    label = time.strftime('%H:%M:%S') + ('   found by ' + finder.how if finder.pos is not None else '   not found')
+    if finder.dark:
+        label += '   (dark)'
+    d.rectangle((0, 0, 640, 30), fill=(0, 0, 0))
+    d.text((10, 5), label, font=load_font(18), fill=(255, 255, 255))
+    os.makedirs(SNAP_DIR, exist_ok=True)
+    img.save(os.path.join(SNAP_DIR, time.strftime('%Y%m%d-%H%M%S') + '.jpg'), quality=80)
+    old_files = sorted(f for f in os.listdir(SNAP_DIR) if f.endswith('.jpg'))[:-SNAP_KEEP]
+    for f in old_files:
+        os.remove(os.path.join(SNAP_DIR, f))
+
+
 # ---------------------------------------------------------------- streaming
 def split_yuv420(buf, stride):
     """Cut the tiny YUV420 picture into its Y, U and V parts."""
@@ -424,7 +492,7 @@ def main():
         main={'size': (W, H), 'format': 'XBGR8888'},
         lores={'size': (LW, LH), 'format': 'YUV420'},
         sensor={'output_size': (1296, 972), 'bit_depth': 10},
-        controls={'FrameRate': 30},
+        controls={'FrameRate': 30, 'ExposureValue': float(os.environ.get('CAM_EV', '0.5'))},
     )
     picam2.configure(cfg)
     stride = picam2.stream_configuration('lores')['stride']
@@ -467,8 +535,13 @@ def main():
             if t >= next_report:
                 next_report = t + 60
                 p = finder.pos
-                log('Picasso is ' + ('in the picture at x=%d y=%d' % p if p else 'not found') +
+                log('Picasso is ' + ('in the picture at x=%d y=%d (found by %s)' % (p[0], p[1], finder.how) if p else 'not found') +
                     (' (dark)' if finder.dark else ''))
+                if SNAPS:
+                    try:
+                        save_snap(picam2.capture_array('main'), finder)
+                    except Exception as e:
+                        log('could not save test picture:', e)
             time.sleep(max(0.0, 0.25 - (time.time() - t)))   # about 4 checks a second
         log('ffmpeg stopped (code %s)' % ff.returncode)
     finally:

@@ -76,7 +76,7 @@ When the stream is live and Public, the player shows it by itself.
 ## Talking bubble (Picasso speaks on the video)
 
 `stream_youtube.sh` starts `picasso_live.py` when Picamera2 is installed.
-It finds Picasso by his blue and red colours and shows a bubble:
+It finds Picasso by his blue and red colours, and by movement when he looks dark, and shows a bubble:
 
 - every 5 minutes: something motivating (he is in the picture), something fun or motivating (he is hiding), or "Zzz..." (light off)
 - website chat: a short, safe answer, shown next to Picasso only when he is in the picture
@@ -94,6 +94,17 @@ TALKING=0          # turn the bubble off
 SAY_EVERY_MIN=5    # minutes between sayings
 FISH_BLUE=30       # lower = finds Picasso more easily (but may mistake other things)
 FISH_RED=12
+FISH_MOTION=14     # lower = notices smaller movements (but may react to plants)
+FISH_MEMORY=10     # seconds to remember where he was
+CAM_EV=0.5         # camera brightness (0 = normal, 1 = brighter)
+FISH_SNAPS=0       # stop the test pictures
+```
+
+Test pictures: every minute the Pi saves one picture with a red circle where it thinks
+Picasso is, in `~/picasso-snaps` (only the newest 60 are kept). Copy them to a Windows PC:
+
+```powershell
+scp khash@picasso-pi.local:~/picasso-snaps/*.jpg .
 ```
 
 Test on a photo without the camera:
