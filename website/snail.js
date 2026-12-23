@@ -3,12 +3,12 @@
   const $ = (id) => document.getElementById(id), box = $('snail-box'), line = $('snail-line'), now = $('snail-now'), where = $('snail-where'), btn = $('snail-go');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let list = [], playing = false;
-  const put = (x, y) => now.setAttribute('transform', `translate(${x} ${y}) scale(1.35)`);
+  const put = (x, y) => now.setAttribute('transform', `translate(${x} ${y}) scale(1)`);
   const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });
   function rest() {
     const [t, x, y] = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60);
     const ago = min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago';
-    where.textContent = `${y < 160 ? 'Near the top' : y < 300 ? 'In the middle' : 'Near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}, ${ago}`;
+    where.textContent = `It is ${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}. Seen ${ago}.`;
     put(x, y);
   }
   function draw() {
@@ -22,7 +22,7 @@
       const d = await (await fetch('/api/tank', { cache: 'no-cache' })).json(), day = Date.now() / 1000 - 86400;
       if (!d.ready || playing) return;
       list = (d.snail || []).filter((p) => p[0] > day);
-      box.hidden = !list.length; box.parentElement.classList.toggle('has-snail', !!list.length);
+      box.hidden = !list.length;
       if (list.length) draw();
     } catch {}
   }
