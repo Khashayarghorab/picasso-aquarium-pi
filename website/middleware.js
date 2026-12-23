@@ -331,7 +331,7 @@ async function tankApi(request) {
   const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
   try {
     if (request.method === 'GET') {
-      const [res] = await run([['GET', 'tank:map']]), saved = parse(res?.result);
+      const [res] = await run([['GET', 'tank:map2']]), saved = parse(res?.result);
       return json({ ready: true, today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -345,12 +345,13 @@ async function tankApi(request) {
     if (!Array.isArray(snail) || snail.length > 60 || !snail.every((p) => point(p) && p[0] > now - 172800 && p[0] < now + 600)) return json({ error: 'bad_request' }, 400);
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('picasso-pi:' + d.key));
     const code = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-    const [, owner, res] = await run([['SET', 'tank:owner', code, 'NX', 'EX', 2592000], ['GET', 'tank:owner'], ['GET', 'tank:map']]);
+    const [, owner, res] = await run([['SET', 'tank:owner', code, 'NX', 'EX', 2592000], ['GET', 'tank:owner'], ['GET', 'tank:map2']]);
     if (owner?.result !== code) return json({ error: 'unauthorized' }, 401);
+    if (d.v !== 2) return json({ ok: true, ignored: true }); // older Pi code sometimes counted the light bar as Picasso
     const saved = parse(res?.result);
     const add = (o) => { const c = clean(o); return { cells: c.cells.map((n, i) => n + d.cells[i]), checks: c.checks + d.checks }; };
     await run([
-      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-400) })],
+      ['SET', 'tank:map2', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-400) })],
       ['EXPIRE', 'tank:owner', 2592000]
     ]);
     return json({ ok: true });
