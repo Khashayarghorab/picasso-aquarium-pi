@@ -145,13 +145,15 @@ class FishFinder:
     A few checks in a row are needed before we say "found". After that he
     stays "found" for a while (FISH_MEMORY seconds) even if he stops moving.
     """
-    BLUE_U = int(os.environ.get('FISH_BLUE', '30'))     # how blue a pixel must be (U - 128)
+    BLUE_U = int(os.environ.get('FISH_BLUE', '18'))     # how blue a pixel must be (U - 128)
+    TOP_ZONE = 0.15     # top of the picture: the light bar and water surface look blue there,
+    TOP_BLUE = 40       # so only very blue or red pixels count in that strip
     RED_V = int(os.environ.get('FISH_RED', '12'))       # how red a pixel must be (V - 128)
     MOTION = int(os.environ.get('FISH_MOTION', '14'))   # how much brighter/darker than the empty tank
     MEMORY = float(os.environ.get('FISH_MEMORY', '4'))  # seconds to remember his last place
     NEAR = 260          # movement only counts this close (video px) to where he was last seen
-    IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.1'))  # water surface ripples: ignore for movement
-    MIN_Y = 30          # colour: ignore very dark pixels (dark pebbles, shadows)
+    IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.18'))  # water surface and light bar: ignore for movement
+    MIN_Y = 16          # colour: ignore very dark pixels (dark pebbles, shadows)
     MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
     MIN_MOVING = 14     # movement: moving pixels needed in a 7x7 box
     DARK_LEVEL = 28     # average brightness below this = lights off
@@ -196,6 +198,8 @@ class FishFinder:
         blue = u > self.BLUE_U                 # his blue / violet body
         red = (v > self.RED_V) & (u > -4)      # his red / pink fins (not brown or orange)
         colour = (blue | red) & (yf > self.MIN_Y)
+        top = int(h * self.TOP_ZONE)
+        colour[:top] = ((u[:top] > self.TOP_BLUE) | red[:top]) & (yf[:top] > self.MIN_Y)
 
         # 2. movement against the learned empty tank
         if self.bg is None or self.bg.shape != yf.shape:

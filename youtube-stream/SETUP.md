@@ -92,7 +92,7 @@ Optional settings in `/etc/picasso-stream.env`:
 ```
 TALKING=0          # turn the bubble off
 SAY_EVERY_MIN=5    # minutes between sayings
-FISH_BLUE=30       # lower = finds Picasso more easily (but may mistake other things)
+FISH_BLUE=18       # lower = finds Picasso more easily (but may mistake other things)
 FISH_RED=12
 FISH_MOTION=14     # lower = notices smaller movements (but may react to plants)
 FISH_MEMORY=4      # seconds to remember where he was
