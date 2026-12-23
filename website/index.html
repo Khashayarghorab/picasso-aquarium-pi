@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="extras.css?v=6">
   <link rel="stylesheet" href="aquarium.css?v=7">
   <link rel="stylesheet" href="chat.css?v=12">
+  <link rel="stylesheet" href="snail.css?v=1">
 </head>
 <body>
   <div class="ocean" aria-hidden="true">
@@ -70,7 +71,12 @@
           <div class="ask-wait" id="ask-wait" hidden aria-hidden="true"><img src="picasso-swim.svg" width="30" height="30" alt=""></div>
           <p class="ask-status" id="ask-status" role="status">Talk to me! I’ll answer on the live video. 🐟</p>
         </form></div>
-        <span class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+        <span class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class="snail-box" id="snail-box" hidden>
+          <div class="snail-text"><div><strong>Follow the snail</strong><p id="snail-where"></p></div><button type="button" id="snail-go" aria-label="Play the snail’s path" title="Play its path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></div>
+          <div class="snail-map"><svg viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The snail’s path in the tank in the last 24 hours"><image href="photos/tank-view.jpg" width="640" height="480"/><g id="snail-line"></g><g id="snail-now"><circle class="spot" r="24"/><path class="body" d="M-14 9Q-15 5-10 5H8q2-1 2-6 0-4 3-4 4 0 4 5 0 9-8 9H-12Q-14 9-14 9Z"/><path class="body" d="M12-4l-1-6M15-4l3-5" fill="none"/><circle class="shell" cx="-2" cy="-1" r="8.5"/><path class="curl" d="M-2-1q3-2 3 1t-5 2-4-6 7-4 5 5"/></g></svg>
+            <a href="/tank">Older days</a></div>
+        </div></div>
     </section>
 
     <section class="focus-card" id="focus" aria-labelledby="focus-title">
@@ -188,7 +194,7 @@
     <div><span class="says-label">Picasso says</span><p id="picasso-says-text"></p></div>
     <button type="button" id="picasso-says-close" class="says-close" aria-label="Close message"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
-  <script src="stream.js?v=8" defer></script>
+  <script src="stream.js?v=9" defer></script>
   <script src="sounds.js?v=2" defer></script>
   <script src="focus.js?v=2" defer></script>
   <script src="wishlist.js?v=2" defer></script>
@@ -198,6 +204,7 @@
   <script src="features.js?v=4" defer></script>
   <script src="motivate.js" defer></script>
   <script src="chat.js?v=11" defer></script>
+  <script src="snail.js?v=1" defer></script>
   <script src="visit.js?v=2" defer></script>
   <script>
     // Close the Explore menu with Esc or a press anywhere else.

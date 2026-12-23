@@ -20,7 +20,7 @@ if (/^UC[\w-]{22}$/.test(YOUTUBE_CHANNEL_ID)) {
   frame.classList.add('is-live'); // the camera sends a 4:3 picture, so the box becomes 4:3
   frame.closest('.aquarium-card')?.classList.add('live-card'); // video on the left, text on the right
   placeholder.hidden = true;
-  status.textContent = 'Live from the aquarium. If the video does not play, Picasso is resting. Please check back soon.';
+  status.textContent = 'Live from the aquarium. No video? Picasso is resting.';
   dot.hidden = false;
 } else {
   status.textContent = 'The live stream is coming soon. Picasso is getting camera-ready.';
