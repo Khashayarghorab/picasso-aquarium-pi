@@ -151,49 +151,6 @@ export async function videoLines() {
   }
 }
 
-// ---- Questions for Picasso's owner ----
-// Each question waits here until the Raspberry Pi takes it and saves it in a file. Then it is deleted here.
-// Only the words, the time and Picasso's answer are kept: no name, address or country.
-// Only the Pi can read them, with the secret PI_TOKEN. Without PI_TOKEN in Vercel, nothing is saved.
-const QUESTIONS = 'picasso:questions';
-const piToken = () => { const t = process.env.PI_TOKEN || ''; return t.length >= 24 ? t : ''; };
-
-async function saveQuestion(message, answer) {
-  if (!piToken()) return;
-  const t = Date.now();
-  const q = message.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
-  try {
-    await kv([
-      ['ZADD', QUESTIONS, t, JSON.stringify({ t, q, a: answer })],
-      ['ZREMRANGEBYRANK', QUESTIONS, 0, -501],   // keep at most the newest 500
-      ['EXPIRE', QUESTIONS, 604800]              // and at most 7 days
-    ]);
-  } catch { /* saving is a bonus; the answer still works */ }
-}
-
-// GET  /api/questions          -> { items: [{ t, q, a }] }   (Pi only)
-// POST /api/questions { upTo } -> the Pi saved them, so delete them here
-export async function questionsApi(request) {
-  const token = piToken();
-  if (!token) return json({ error: 'not_set_up' }, 503);
-  const given = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (await hmacHex(token, given) !== await hmacHex(token, token)) return json({ error: 'unauthorized' }, 401);
-  try {
-    if (request.method === 'GET') {
-      const [res] = await kv([['ZRANGE', QUESTIONS, 0, 99]]);
-      return json({ items: (res?.result || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean) });
-    }
-    if (request.method === 'POST') {
-      const raw = await request.text();
-      const upTo = raw.length < 200 ? Number(JSON.parse(raw)?.upTo) : NaN;
-      if (!Number.isSafeInteger(upTo) || upTo < 1) return json({ error: 'bad_request' }, 400);
-      await kv([['ZREMRANGEBYSCORE', QUESTIONS, '-inf', upTo]]);
-      return json({ ok: true });
-    }
-    return json({ error: 'method' }, 405);
-  } catch { return json({ error: 'unavailable' }, 503); }
-}
-
 function isNight() {
   const h = Number(new Intl.DateTimeFormat('en-CA', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Edmonton' }).format(new Date()));
   return h >= 22 || h < 7;
@@ -232,7 +189,6 @@ export default {
     if (count > DAILY_LIMIT) return json({ error: 'limit', message: 'That’s all for today. See you tomorrow!' }, 429);
 
     const made = await makeVideoLine(key, message);
-    await saveQuestion(message, made ? made.line : '');
     if (!made) return json({ ok: false, message: 'Hmm, I can’t answer that one. Try another!' });
     return json({ ok: true, id: made.t, line: made.line });
   }
