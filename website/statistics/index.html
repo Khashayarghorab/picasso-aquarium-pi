@@ -8,12 +8,13 @@
   <meta name="description" content="Visits, focus time and the countries Picasso's visitors come from.">
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="/statistics/statistics.css?v=3">
+  <link rel="stylesheet" href="/shell.css?v=2">
+  <link rel="stylesheet" href="/statistics/statistics.css?v=4">
 </head>
 <body>
+  <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37">Picasso’s Aquarium</a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about">About</a><a href="/tank">Spots</a><a href="/diary">Diary</a><a href="/betta-care">Care</a><a href="/build">Build</a><a href="/statistics" aria-current="page">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
-    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery">Gallery</a><a href="/about">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary">Diary</a><a href="/betta-care">Betta care</a><a href="/build">Build your own</a><a href="/statistics" aria-current="page">Statistics</a></nav>
-    <header><h1>Picasso’s friends <em>everywhere.</em></h1></header>
+    <header><h1>Picasso’s friends everywhere</h1></header>
     <p id="problem" class="note" role="status" hidden></p>
     <dl class="tiles">
       <div class="card"><dt>Here now</dt><dd id="t-here">–</dd></div>
@@ -55,6 +56,8 @@
     </div>
     <p class="note">One visit is counted per network each day. These are only counts: no names, no exact places, and no messages. Counting visits started on December 22, 2026. To avoid counting twice, a scrambled code is kept for 2 days, then deleted.</p>
   </main>
+  <footer class="foot"><a class="next" href="/gallery"><img src="/photos/colours.jpg" alt="" loading="lazy"><span>Next<b>See the gallery</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
+  <script src="/shell.js?v=2" defer></script>
   <script src="/statistics/map-data.js" defer></script>
   <script src="/statistics/statistics.js?v=3" defer></script>
   <script src="/visit.js?v=2" defer></script>
