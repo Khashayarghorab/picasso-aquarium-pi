@@ -12,7 +12,7 @@ What it does:
   * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
   * Counts where Picasso is, for the website's "Favourite spots" page.
-  * Looks for the snail on the glass, and follows it when it crawls away.
+  * Looks for the snail (a small dark spot that crawls slowly) and follows its path.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -490,114 +490,142 @@ class Talker(threading.Thread):
 
 # ---------------------------------------------------------------- finding the snail
 class SnailFinder:
-    """Finds the snail when it sits on the glass: a small dark spot with a plain,
-    smooth area all around it. On plants, stones and the cave there is too much
-    detail to find it from nothing. But once found, it is FOLLOWED: close to its
-    last place, the finder looks for a dark spot that is not there in the learned
-    picture of the tank. So it can crawl onto the cave or the wood.
+    """Finds the snail and follows its path.
+
+    It slowly learns what the tank looks like. The snail is then ONE small new
+    dark spot, with nothing else new around it (Picasso is much bigger). A leaf
+    can look like that too, but a leaf does not travel. So a spot only counts as
+    the snail when it has crawled a little, or when it sits on plain, smooth glass.
+    When the snail rests, it slowly becomes part of the learned tank. That is fine:
+    the website keeps showing its last place, and it is found again when it moves.
     Works on a 640x480 picture, every 20 seconds."""
     EVERY = 20
-    REACH = 45          # how far (pixels) it can crawl between two looks
-    NEW_DARK = .2       # how much darker than the learned tank a followed spot must be
-    LOSE = 15 * 60      # not seen for this long: stop following, wait for the glass again
-    FOLLOW = 3 * 3600   # follow at most this long without seeing it on plain glass
-    MIN_SCORE = float(os.environ.get('SNAIL_SCORE', '2.8'))   # higher = more strict
-    SMOOTH = 13         # how plain the area around it must be (lower = plainer)
+    DARKER = float(os.environ.get('SNAIL_DARKER', '0.24'))   # how much darker than the learned tank
+    AREA = (55, 330)    # size of the snail in pixels
+    AROUND = 90         # more new pixels than this around it: not the snail
+    REACH = 40          # how far (pixels) it can crawl between two looks
+    TRAVEL = 16         # how far a spot must crawl before we believe it is the snail
+    LOSE = 200          # seconds without seeing it before a new search starts
+    LEARN = 1 / 45      # learn the tank in about 15 minutes
+    MIN_SCORE = float(os.environ.get('SNAIL_SCORE', '2.8'))   # plain glass: higher = more strict
+    SMOOTH = 13         # plain glass: how plain the area around it must be
     STUCK = 24 * 3600   # something that never moves for a day is not a snail (a suction cup?)
 
     def __init__(self):
-        self.maybe = None           # seen once; it counts when seen again on the next look
         self.next_look = 0
-        self.tank = None            # learned: how dark each place is, compared to around it
-        self.at = None              # (x, y, time) where it was last seen
-        self.sure = 0               # when it was last seen on plain glass
-        self.anchor = None          # (x, y, time): where it has been sitting
+        self.tank = None            # the learned picture (brightness)
+        self.track = []             # [time, x, y] of the spot we follow
+        self.real = False           # True when we believe the track is the snail
+        self.glass = 0              # looks in a row on plain glass
+        self.anchor = None
         self.points = []            # [time, x, y], waiting to be sent to the website
 
     @staticmethod
-    def _box(ii, k, h, w):
+    def _sums(m):
+        return np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+
+    @staticmethod
+    def _box(ii, k):
+        h, w = ii.shape[0] - 1, ii.shape[1] - 1
         p, ys, xs = k // 2, np.arange(h), np.arange(w)
         y0, y1 = np.clip(ys - p, 0, h), np.clip(ys + p + 1, 0, h)
         x0, x1 = np.clip(xs - p, 0, w), np.clip(xs + p + 1, 0, w)
         total = ii[y1][:, x1] - ii[y0][:, x1] - ii[y1][:, x0] + ii[y0][:, x0]
         return total, (y1 - y0)[:, None] * (x1 - x0)[None, :]
 
-    def spot(self, rgb, fish=None):
-        """-> (x, y) of the best snail-like spot on plain glass, or None."""
-        g = rgb[:, :, :3].astype(np.float64) @ [.299, .587, .114]
-        h, w = g.shape
-        a, b = (np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0))) for m in (g, g * g))
-        mid, mid_n = self._box(a, 9, h, w)
-        out, out_n = self._box(a, 37, h, w)
-        inn, inn_n = self._box(a, 25, h, w)
+    def on_glass(self, g, fish):
+        """A small dark spot with a plain, smooth area around it -> (x, y) or None."""
+        a, b = self._sums(g), self._sums(g * g)
+        (mid, mid_n), (out, out_n), (inn, inn_n) = self._box(a, 9), self._box(a, 37), self._box(a, 25)
         n = out_n - inn_n
-        ring = (out - inn) / n                          # brightness around it
-        rough = np.sqrt(np.maximum((self._box(b, 37, h, w)[0] - self._box(b, 25, h, w)[0]) / n - ring ** 2, 0))
-        contrast = (ring - mid / mid_n) / (ring + 8)    # how much darker it is than that
-        self.contrast, self.ring = contrast, ring
+        ring = (out - inn) / n
+        rough = np.sqrt(np.maximum((self._box(b, 37)[0] - self._box(b, 25)[0]) / n - ring ** 2, 0))
+        contrast = (ring - mid / mid_n) / (ring + 8)
         score = contrast * ring / (rough + 6)
         score[(ring < 22) | (contrast < .25) | (rough > self.SMOOTH)] = 0
-        score[: int(h * .06)] = 0
-        score[:, :14] = score[:, -14:] = 0
-        if fish is not None:                            # not Picasso himself
-            x, y = int(fish[0] / 2), int(fish[1] / 2)
-            score[max(0, y - 60):y + 60, max(0, x - 60):x + 60] = 0
-        y, x = divmod(int(score.argmax()), w)
+        self._block(score, fish)
+        y, x = divmod(int(score.argmax()), score.shape[1])
         return (x, y) if score[y, x] >= self.MIN_SCORE else None
 
-    def follow(self, fish, now):
-        """Close to its last place: a dark spot that the learned tank does not have."""
-        if self.at is None or now - self.at[2] > self.LOSE or now - self.sure > self.FOLLOW:
-            return None
-        h, w = self.contrast.shape
-        x, y, r = self.at[0], self.at[1], self.REACH
-        y0, y1, x0, x1 = max(0, y - r), min(h, y + r + 1), max(0, x - r), min(w, x + r + 1)
-        new = (self.contrast - self.tank)[y0:y1, x0:x1].copy()
-        new[self.ring[y0:y1, x0:x1] < 22] = 0           # too dark there to be sure
-        ys, xs = np.mgrid[y0:y1, x0:x1]
-        far = np.hypot(xs - x, ys - y)
-        new[far > r] = 0
+    @staticmethod
+    def _block(m, fish):
+        """Never look at the edges, the water surface, or close to Picasso."""
+        m[: int(m.shape[0] * .06)] = 0
+        m[:, :16] = m[:, -16:] = 0
         if fish is not None:
-            new[np.hypot(xs - fish[0] / 2, ys - fish[1] / 2) < 70] = 0
-        best = new - far * .002                         # close is more likely than far
-        j, i = divmod(int(best.argmax()), new.shape[1])
-        return (x0 + i, y0 + j) if new[j, i] >= self.NEW_DARK else None
+            x, y = int(fish[0] / 2), int(fish[1] / 2)
+            m[max(0, y - 75):y + 75, max(0, x - 75):x + 75] = 0
 
-    def learn(self, p, fish):
-        """Slowly learn the tank, but not the snail or Picasso."""
-        if self.tank is None:
-            self.tank = self.contrast.copy()
-            return
-        rate = np.full(self.tank.shape, .01)
-        for q, r in ((p, 24), (self.at, 24), (fish and (fish[0] / 2, fish[1] / 2), 90)):
-            if q:
-                x, y = int(q[0]), int(q[1])
-                rate[max(0, y - r):y + r, max(0, x - r):x + r] = 0
-        self.tank += rate * (self.contrast - self.tank)
+    def new_spots(self, g, fish):
+        """Small new dark spots that stand alone -> [(x, y), ...], best first."""
+        want = self.tank * ((np.median(g) + 5) / (np.median(self.tank) + 5))
+        change = (want - g) / (want + 12)
+        dark = (change > self.DARKER) & (want > 18)
+        any_new = np.abs(change) > self.DARKER
+        core, wide = self._box(self._sums(dark.astype(np.int32)), 21)[0], self._box(self._sums(any_new.astype(np.int32)), 71)[0]
+        score = np.where((core >= self.AREA[0]) & (core <= self.AREA[1]) & (wide - core <= self.AROUND), core, 0).astype(np.float64)
+        self._block(score, fish)
+        spots = []
+        while len(spots) < 4:
+            y, x = divmod(int(score.argmax()), score.shape[1])
+            if score[y, x] <= 0:
+                break
+            y0, x0 = max(0, y - 12), max(0, x - 12)
+            ys, xs = np.nonzero(dark[y0:y + 13, x0:x + 13])
+            spots.append((int(round(xs.mean())) + x0, int(round(ys.mean())) + y0))
+            score[max(0, y - 25):y + 26, max(0, x - 25):x + 26] = 0
+        return spots
 
     def look(self, rgb, fish, now):
-        p, before = self.spot(rgb, fish), self.maybe
+        g = rgb[:, :, :3].astype(np.float64) @ [.299, .587, .114]
         if self.tank is None:
-            self.learn(p, fish)
-        self.maybe = p
-        if p is not None and before is not None and abs(p[0] - before[0]) + abs(p[1] - before[1]) <= 30:
-            self.sure = now
-        else:                                           # seen only once (food, a bubble?): not sure yet
-            p = self.follow(fish, now)
-        self.learn(p, fish)
+            self.tank = g.copy()
+        glass, spots = self.on_glass(g, fish), self.new_spots(g, fish)
+        light = (np.median(g) + 5) / (np.median(self.tank) + 5)
+        self.tank += self.LEARN * (g - self.tank) if abs(light - 1) < .5 else g - self.tank
+        if self.track and now - self.track[-1][0] > self.LOSE:
+            self.track, self.real, self.glass = [], False, 0
+        if glass:
+            spots = [glass] + spots
+        p = None
+        if self.track:
+            _, lx, ly = self.track[-1]
+            near = [q for q in spots if np.hypot(q[0] - lx, q[1] - ly) <= self.REACH]
+            if near:
+                p = min(near, key=lambda q: np.hypot(q[0] - lx, q[1] - ly))
+            elif not self.real and spots:           # it was nothing: try another spot
+                self.track, self.glass = [], 0
+        if p is None and not self.track and spots:
+            p = spots[0]
         if p is None:
             return None
-        if self.at and now - self.at[2] > 600:          # it was away: start its place again
-            self.anchor = None
-        self.at = (p[0], p[1], now)
-        if self.anchor is None or abs(p[0] - self.anchor[0]) + abs(p[1] - self.anchor[1]) > 12:
-            self.anchor = (p[0], p[1], now)
-        elif now - self.anchor[2] > self.STUCK:
-            return None
-        last = self.points[-1] if self.points else None
-        if last is None or now - last[0] >= 600 or abs(p[0] - last[1]) + abs(p[1] - last[2]) > 9:
-            self.points = (self.points + [[int(now), p[0], p[1]]])[-50:]
+        self.glass = self.glass + 1 if glass and np.hypot(p[0] - glass[0], p[1] - glass[1]) < 14 else 0
+        self.track.append([int(now), p[0], p[1]])
+        if not self.real:
+            _, sx, sy = self.track[0]
+            crawled = len(self.track) >= 6 and np.hypot(np.mean([q[1] for q in self.track[-3:]]) - sx,
+                                                        np.mean([q[2] for q in self.track[-3:]]) - sy) >= self.TRAVEL
+            if crawled:
+                self.real = True
+                for q in self.track[:-1]:           # it was the snail all the time: keep the start too
+                    self._keep(q)
+            elif self.glass >= 2:
+                if self.anchor is None or np.hypot(p[0] - self.anchor[0], p[1] - self.anchor[1]) > 12:
+                    self.anchor = (p[0], p[1], now)
+                if now - self.anchor[2] > self.STUCK:
+                    return None
+                self.real = True
+            else:
+                self.track = self.track[:1] + self.track[1:][-60:]
+                return None
+        self._keep(self.track[-1])
+        self.track = self.track[-30:]
         return p
+
+    def _keep(self, q):
+        last = self.points[-1] if self.points else None
+        if last is None or q[0] - last[0] >= 600 or np.hypot(q[1] - last[1], q[2] - last[2]) > 8:
+            self.points = (self.points + [q])[-50:]
 
 
 # ---------------------------------------------------------------- favourite spots
