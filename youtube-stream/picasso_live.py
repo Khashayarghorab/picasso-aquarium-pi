@@ -151,6 +151,9 @@ class FishFinder:
     BLUE_U = int(os.environ.get('FISH_BLUE', '18'))     # how blue a pixel must be (U - 128)
     TOP_ZONE = 0.15     # top of the picture: the light bar and water surface look blue there,
     TOP_BLUE = 40       # so only very blue or red pixels count in that strip
+    GLARE_Y = 90        # brighter than this, a pixel must be bluer to count: the light bar
+    GLARE = .35         # and its shine on the glass are pale blue, Picasso is deep blue
+    NEW_BLUE, NEW_RED = 9, 7    # how much bluer / redder than the learned tank he must be
     RED_V = int(os.environ.get('FISH_RED', '12'))       # how red a pixel must be (V - 128)
     MOTION = int(os.environ.get('FISH_MOTION', '14'))   # how much brighter/darker than the empty tank
     MEMORY = float(os.environ.get('FISH_MEMORY', '4'))  # seconds to remember his last place
@@ -168,6 +171,7 @@ class FishFinder:
         self.seen_at = -1e9
         self.dark = False
         self.bg = None
+        self.tank_u = self.tank_v = None    # the learned colours of the tank without Picasso
         self.last_mask = None
         self.last_seen = None
         self.last_colour = -1e9
@@ -198,11 +202,25 @@ class FishFinder:
         # 1. colour
         u = U.astype(np.int16) - 128
         v = V.astype(np.int16) - 128
-        blue = u > self.BLUE_U                 # his blue / violet body
+        extra = np.maximum(yf - self.GLARE_Y, 0) * self.GLARE
+        blue = u > self.BLUE_U + extra         # his blue / violet body, not pale blue light
         red = (v > self.RED_V) & (u > -4)      # his red / pink fins (not brown or orange)
         colour = (blue | red) & (yf > self.MIN_Y)
         top = int(h * self.TOP_ZONE)
-        colour[:top] = ((u[:top] > self.TOP_BLUE) | red[:top]) & (yf[:top] > self.MIN_Y)
+        colour[:top] = ((u[:top] > self.TOP_BLUE + extra[:top]) | red[:top]) & (yf[:top] > self.MIN_Y)
+        # Daylight makes the whole picture bluer, and then the light bar looks like
+        # Picasso. So compare with the learned colours of the tank, and take away a
+        # change that is the same everywhere.
+        if self.tank_u is None or self.tank_u.shape != u.shape:
+            self.tank_u, self.tank_v = u.astype(np.float32), v.astype(np.float32)
+        new_u, new_v = u - self.tank_u, v - self.tank_v
+        new_u -= np.median(new_u)
+        new_v -= np.median(new_v)
+        colour &= (new_u > self.NEW_BLUE) | (new_v > self.NEW_RED)
+        if not self.dark:       # learn in about 10 minutes, but very slowly where he may be
+            rate = np.where((new_u > self.NEW_BLUE) | (new_v > self.NEW_RED), 1 / 28800, 1 / 2400).astype(np.float32)
+            self.tank_u += rate * (u - self.tank_u)
+            self.tank_v += rate * (v - self.tank_v)
 
         # 2. movement against the learned empty tank
         if self.bg is None or self.bg.shape != yf.shape:
@@ -625,7 +643,7 @@ class SpotMap:
         with self.lock:
             cells, checks, snail = list(self.cells), self.checks, list(self.snail.points)
         try:
-            body = json.dumps({'key': self.key, 'cells': cells, 'checks': checks, 'snail': snail}).encode()
+            body = json.dumps({'key': self.key, 'v': 2, 'cells': cells, 'checks': checks, 'snail': snail}).encode()
             req = urllib.request.Request(SITE + '/api/tank', data=body, method='POST',
                                          headers={'Content-Type': 'application/json', 'User-Agent': 'picasso-pi'})
             urllib.request.urlopen(req, timeout=10).close()
@@ -773,6 +791,7 @@ def preview(src, dst, text):
     img = Image.open(src).convert('RGB').resize((W, H))
     small = np.asarray(img.resize((LW, LH)).convert('YCbCr'))
     finder = FishFinder()
+    finder.tank_u = finder.tank_v = np.zeros((LH // 2, LW // 2), np.float32)   # one photo: nothing learned yet
     for i in range(5):
         finder.update(small[:, :, 0], small[::2, ::2, 1], small[::2, ::2, 2], now=i * 0.25)
     frame = np.asarray(img.convert('RGBA')).copy()
