@@ -59,15 +59,38 @@
     }));
     ring(picked);
   }
-  // The snail: a dotted line for its last day, and a small picture where it was last seen.
+  // The snail's path: old parts are faint, new parts are bright. Dots mean the camera did not see it there.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function snail(list) {
     if (!list || !list.length) return;
-    const [t, x, y] = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+    const last = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - last[0]) / 60));
     const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
     const ago = min < 2 ? 'just now' : min < 60 ? n(min, 'minute') : min < 1440 ? n(Math.round(min / 60), 'hour') : n(Math.round(min / 1440), 'day');
+    const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });
+    const [, x, y] = last, hidden = (a, b) => b[0] - a[0] > 1500 && Math.hypot(b[1] - a[1], b[2] - a[2]) > 25;
     const where = `${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}`;
-    $('snail-say').textContent = `On the glass, ${where}. Last seen ${ago}.`;
-    $('snail').innerHTML = `<polyline points="${list.map((p) => p[1] + ',' + p[2]).join(' ')}"/><g transform="translate(${x} ${y})"><circle class="spot" r="24"/><path class="body" d="M-14 9Q-15 5-10 5H8q2-1 2-6 0-4 3-4 4 0 4 5 0 9-8 9H-12Q-14 9-14 9Z"/><path class="body" d="M12-4l-1-6M15-4l3-5" fill="none"/><circle class="shell" cx="-2" cy="-1" r="8.5"/><path class="curl" d="M-2-1q3-2 3 1t-5 2-4-6 7-4 5 5"/></g>`;
+    $('snail-say').textContent = `Last seen ${ago}, ${where}.`;
+    $('trail').innerHTML = list.slice(1).map((p, i) => `<line x1="${list[i][1]}" y1="${list[i][2]}" x2="${p[1]}" y2="${p[2]}"${hidden(list[i], p) ? ' class="gap"' : ''} opacity="${(.3 + .7 * (i + 1) / (list.length - 1)).toFixed(2)}"/>`).join('')
+      + (list.length > 1 ? `<circle class="start" cx="${list[0][1]}" cy="${list[0][2]}" r="6"/>` : '');
+    const me = $('snail-me'), put = (px, py) => me.setAttribute('transform', `translate(${px} ${py})`);
+    me.removeAttribute('hidden'); me.style.display = ''; put(x, y);
+    if (list.length < 3) return;
+    const btn = $('snail-play'), lines = [...$('trail').querySelectorAll('line')], label = $('snail-time');
+    const idle = () => { label.textContent = `From ${clock(list[0][0])} to ${clock(last[0])}, Calgary time.`; btn.textContent = 'Play its path'; };
+    let run = 0;
+    btn.hidden = false; idle();
+    btn.onclick = () => {
+      const id = ++run, ms = calm ? 0 : Math.min(12000, 2500 + list.length * 120), begin = performance.now();
+      btn.textContent = 'Play again';
+      (function step(now) {
+        if (id !== run) return;
+        const f = ms ? Math.min(1, Math.max(0, now - begin) / ms) : 1, at = f * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at)), k = at - i, p = list[i], q = list[i + 1];
+        put(p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k);
+        lines.forEach((l, j) => { l.style.visibility = j < i || f === 1 ? '' : 'hidden'; });
+        label.textContent = clock(p[0] + (q[0] - p[0]) * k);
+        if (f < 1) requestAnimationFrame(step); else idle();
+      })(begin);
+    };
   }
   $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));

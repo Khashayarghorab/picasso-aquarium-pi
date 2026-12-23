@@ -350,7 +350,7 @@ async function tankApi(request) {
     const saved = parse(res?.result);
     const add = (o) => { const c = clean(o); return { cells: c.cells.map((n, i) => n + d.cells[i]), checks: c.checks + d.checks }; };
     await run([
-      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-200) })],
+      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-400) })],
       ['EXPIRE', 'tank:owner', 2592000]
     ]);
     return json({ ok: true });
