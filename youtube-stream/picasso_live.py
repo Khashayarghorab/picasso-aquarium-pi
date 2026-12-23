@@ -12,6 +12,7 @@ What it does:
   * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
   * Counts where Picasso is, for the website's "Favourite spots" page.
+  * Once a minute it also looks for the snail on the glass.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -469,6 +470,66 @@ class Talker(threading.Thread):
             time.sleep(1)
 
 
+# ---------------------------------------------------------------- finding the snail
+class SnailFinder:
+    """Finds the snail when it sits on the glass: a small dark spot with a plain,
+    smooth area all around it. On plants, stones and the cave there is too much
+    detail, so there it says nothing instead of guessing.
+    Works on a 640x480 picture, once a minute."""
+    MIN_SCORE = float(os.environ.get('SNAIL_SCORE', '2.8'))   # higher = more strict
+    SMOOTH = 13         # how plain the area around it must be (lower = plainer)
+    STUCK = 24 * 3600   # something that never moves for a day is not a snail (a suction cup?)
+
+    def __init__(self):
+        self.maybe = None           # seen once; it counts when seen again a minute later
+        self.anchor = None          # (x, y, time): where it has been sitting
+        self.points = []            # [time, x, y], waiting to be sent to the website
+
+    @staticmethod
+    def _box(ii, k, h, w):
+        p, ys, xs = k // 2, np.arange(h), np.arange(w)
+        y0, y1 = np.clip(ys - p, 0, h), np.clip(ys + p + 1, 0, h)
+        x0, x1 = np.clip(xs - p, 0, w), np.clip(xs + p + 1, 0, w)
+        total = ii[y1][:, x1] - ii[y0][:, x1] - ii[y1][:, x0] + ii[y0][:, x0]
+        return total, (y1 - y0)[:, None] * (x1 - x0)[None, :]
+
+    def spot(self, rgb, fish=None):
+        """-> (x, y) of the best snail-like spot, or None."""
+        g = rgb[:, :, :3].astype(np.float64) @ [.299, .587, .114]
+        h, w = g.shape
+        a, b = (np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0))) for m in (g, g * g))
+        mid, mid_n = self._box(a, 9, h, w)
+        out, out_n = self._box(a, 37, h, w)
+        inn, inn_n = self._box(a, 25, h, w)
+        n = out_n - inn_n
+        ring = (out - inn) / n                          # brightness around it
+        rough = np.sqrt(np.maximum((self._box(b, 37, h, w)[0] - self._box(b, 25, h, w)[0]) / n - ring ** 2, 0))
+        contrast = (ring - mid / mid_n) / (ring + 8)    # how much darker it is than that
+        score = contrast * ring / (rough + 6)
+        score[(ring < 22) | (contrast < .25) | (rough > self.SMOOTH)] = 0
+        score[: int(h * .06)] = 0
+        score[:, :14] = score[:, -14:] = 0
+        if fish is not None:                            # not Picasso himself
+            x, y = int(fish[0] / 2), int(fish[1] / 2)
+            score[max(0, y - 60):y + 60, max(0, x - 60):x + 60] = 0
+        y, x = divmod(int(score.argmax()), w)
+        return (x, y) if score[y, x] >= self.MIN_SCORE else None
+
+    def look(self, rgb, fish, now):
+        p, before = self.spot(rgb, fish), self.maybe
+        self.maybe = p
+        if p is None or before is None or abs(p[0] - before[0]) + abs(p[1] - before[1]) > 30:
+            return None                                 # seen only once: food or a bubble, maybe
+        if self.anchor is None or abs(p[0] - self.anchor[0]) + abs(p[1] - self.anchor[1]) > 12:
+            self.anchor = (p[0], p[1], now)
+        elif now - self.anchor[2] > self.STUCK:
+            return None
+        last = self.points[-1] if self.points else None
+        if last is None or now - last[0] >= 600 or abs(p[0] - last[1]) + abs(p[1] - last[2]) > 12:
+            self.points = (self.points + [[int(now), p[0], p[1]]])[-50:]
+        return p
+
+
 # ---------------------------------------------------------------- favourite spots
 class SpotMap:
     """Counts where Picasso is, on a 16 x 12 grid, for the website's /tank page.
@@ -489,6 +550,7 @@ class SpotMap:
         self.lock = threading.Lock()
         self.cells, self.checks = [0] * (self.COLS * self.ROWS), 0
         self.next_look, self.next_send = 0, time.time() + self.EVERY
+        self.snail = SnailFinder()
 
     def look(self, finder, now, night):
         if now < self.next_look:
@@ -509,15 +571,16 @@ class SpotMap:
 
     def send(self):
         with self.lock:
-            cells, checks = list(self.cells), self.checks
+            cells, checks, snail = list(self.cells), self.checks, list(self.snail.points)
         try:
-            body = json.dumps({'key': self.key, 'cells': cells, 'checks': checks}).encode()
+            body = json.dumps({'key': self.key, 'cells': cells, 'checks': checks, 'snail': snail}).encode()
             req = urllib.request.Request(SITE + '/api/tank', data=body, method='POST',
                                          headers={'Content-Type': 'application/json', 'User-Agent': 'picasso-pi'})
             urllib.request.urlopen(req, timeout=10).close()
             with self.lock:                        # sent: take away only what was sent
                 self.cells = [a - b for a, b in zip(self.cells, cells)]
                 self.checks -= checks
+                self.snail.points = [q for q in self.snail.points if q not in snail]
         except Exception as e:
             log('could not send favourite spots (will try again):', e)
 
@@ -528,14 +591,18 @@ SNAP_DIR = os.path.expanduser(os.environ.get('FISH_SNAP_DIR', '~/picasso-snaps')
 SNAP_KEEP = 60
 
 
-def save_snap(frame, finder):
-    """Save one small picture with a red circle where the finder thinks Picasso is.
+def save_snap(frame, finder, snail=None):
+    """Save one small picture with a red circle where the finder thinks Picasso is,
+    and a yellow one around the snail.
     Only the newest 60 are kept, so the memory card never fills up."""
     img = Image.fromarray(np.ascontiguousarray(frame[:, :, :3])).resize((640, 480))
     d = ImageDraw.Draw(img)
     if finder.pos is not None:
         x, y = finder.pos[0] / 2, finder.pos[1] / 2
         d.ellipse((x - 30, y - 30, x + 30, y + 30), outline=(255, 50, 50), width=4)
+    if snail:
+        x, y = snail
+        d.ellipse((x - 18, y - 18, x + 18, y + 18), outline=(255, 220, 60), width=3)
     label = time.strftime('%H:%M:%S') + ('   found by ' + finder.how if finder.pos is not None else '   not found')
     if finder.dark:
         label += '   (dark)'
@@ -627,11 +694,17 @@ def main():
                 p = finder.pos
                 log('Picasso is ' + ('in the picture at x=%d y=%d (found by %s)' % (p[0], p[1], finder.how) if p else 'not found') +
                     (' (dark)' if finder.dark else ''))
-                if SNAPS:
-                    try:
-                        save_snap(picam2.capture_array('main'), finder)
-                    except Exception as e:
-                        log('could not save test picture:', e)
+                try:
+                    frame, snail = picam2.capture_array('main'), None
+                    if spots and not is_night() and not finder.dark:
+                        small = Image.fromarray(np.ascontiguousarray(frame[:, :, :3])).resize((640, 480))
+                        snail = spots.snail.look(np.asarray(small), finder.pos, t)
+                        if snail:
+                            log('the snail is on the glass at x=%d y=%d' % snail)
+                    if SNAPS:
+                        save_snap(frame, finder, snail)
+                except Exception as e:
+                    log('could not look for the snail or save a picture:', e)
             time.sleep(max(0.0, 0.25 - (time.time() - t)))   # about 4 checks a second
         log('ffmpeg stopped (code %s)' % ff.returncode)
     finally:
