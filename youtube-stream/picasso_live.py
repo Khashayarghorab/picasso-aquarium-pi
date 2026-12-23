@@ -12,7 +12,7 @@ What it does:
   * When a visitor uses "Ask Picasso" on the website, the site writes one short, safe line.
     It is shown next to Picasso, but ONLY when he is in the picture.
   * Counts where Picasso is, for the website's "Favourite spots" page.
-  * Once a minute it also looks for the snail on the glass.
+  * Looks for the snail on the glass, and follows it when it crawls away.
 
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
@@ -474,14 +474,25 @@ class Talker(threading.Thread):
 class SnailFinder:
     """Finds the snail when it sits on the glass: a small dark spot with a plain,
     smooth area all around it. On plants, stones and the cave there is too much
-    detail, so there it says nothing instead of guessing.
-    Works on a 640x480 picture, once a minute."""
+    detail to find it from nothing. But once found, it is FOLLOWED: close to its
+    last place, the finder looks for a dark spot that is not there in the learned
+    picture of the tank. So it can crawl onto the cave or the wood.
+    Works on a 640x480 picture, every 20 seconds."""
+    EVERY = 20
+    REACH = 45          # how far (pixels) it can crawl between two looks
+    NEW_DARK = .2       # how much darker than the learned tank a followed spot must be
+    LOSE = 15 * 60      # not seen for this long: stop following, wait for the glass again
+    FOLLOW = 3 * 3600   # follow at most this long without seeing it on plain glass
     MIN_SCORE = float(os.environ.get('SNAIL_SCORE', '2.8'))   # higher = more strict
     SMOOTH = 13         # how plain the area around it must be (lower = plainer)
     STUCK = 24 * 3600   # something that never moves for a day is not a snail (a suction cup?)
 
     def __init__(self):
-        self.maybe = None           # seen once; it counts when seen again a minute later
+        self.maybe = None           # seen once; it counts when seen again on the next look
+        self.next_look = 0
+        self.tank = None            # learned: how dark each place is, compared to around it
+        self.at = None              # (x, y, time) where it was last seen
+        self.sure = 0               # when it was last seen on plain glass
         self.anchor = None          # (x, y, time): where it has been sitting
         self.points = []            # [time, x, y], waiting to be sent to the website
 
@@ -494,7 +505,7 @@ class SnailFinder:
         return total, (y1 - y0)[:, None] * (x1 - x0)[None, :]
 
     def spot(self, rgb, fish=None):
-        """-> (x, y) of the best snail-like spot, or None."""
+        """-> (x, y) of the best snail-like spot on plain glass, or None."""
         g = rgb[:, :, :3].astype(np.float64) @ [.299, .587, .114]
         h, w = g.shape
         a, b = (np.pad(m.cumsum(0).cumsum(1), ((1, 0), (1, 0))) for m in (g, g * g))
@@ -505,6 +516,7 @@ class SnailFinder:
         ring = (out - inn) / n                          # brightness around it
         rough = np.sqrt(np.maximum((self._box(b, 37, h, w)[0] - self._box(b, 25, h, w)[0]) / n - ring ** 2, 0))
         contrast = (ring - mid / mid_n) / (ring + 8)    # how much darker it is than that
+        self.contrast, self.ring = contrast, ring
         score = contrast * ring / (rough + 6)
         score[(ring < 22) | (contrast < .25) | (rough > self.SMOOTH)] = 0
         score[: int(h * .06)] = 0
@@ -515,17 +527,57 @@ class SnailFinder:
         y, x = divmod(int(score.argmax()), w)
         return (x, y) if score[y, x] >= self.MIN_SCORE else None
 
+    def follow(self, fish, now):
+        """Close to its last place: a dark spot that the learned tank does not have."""
+        if self.at is None or now - self.at[2] > self.LOSE or now - self.sure > self.FOLLOW:
+            return None
+        h, w = self.contrast.shape
+        x, y, r = self.at[0], self.at[1], self.REACH
+        y0, y1, x0, x1 = max(0, y - r), min(h, y + r + 1), max(0, x - r), min(w, x + r + 1)
+        new = (self.contrast - self.tank)[y0:y1, x0:x1].copy()
+        new[self.ring[y0:y1, x0:x1] < 22] = 0           # too dark there to be sure
+        ys, xs = np.mgrid[y0:y1, x0:x1]
+        far = np.hypot(xs - x, ys - y)
+        new[far > r] = 0
+        if fish is not None:
+            new[np.hypot(xs - fish[0] / 2, ys - fish[1] / 2) < 70] = 0
+        best = new - far * .002                         # close is more likely than far
+        j, i = divmod(int(best.argmax()), new.shape[1])
+        return (x0 + i, y0 + j) if new[j, i] >= self.NEW_DARK else None
+
+    def learn(self, p, fish):
+        """Slowly learn the tank, but not the snail or Picasso."""
+        if self.tank is None:
+            self.tank = self.contrast.copy()
+            return
+        rate = np.full(self.tank.shape, .01)
+        for q, r in ((p, 24), (self.at, 24), (fish and (fish[0] / 2, fish[1] / 2), 90)):
+            if q:
+                x, y = int(q[0]), int(q[1])
+                rate[max(0, y - r):y + r, max(0, x - r):x + r] = 0
+        self.tank += rate * (self.contrast - self.tank)
+
     def look(self, rgb, fish, now):
         p, before = self.spot(rgb, fish), self.maybe
+        if self.tank is None:
+            self.learn(p, fish)
         self.maybe = p
-        if p is None or before is None or abs(p[0] - before[0]) + abs(p[1] - before[1]) > 30:
-            return None                                 # seen only once: food or a bubble, maybe
+        if p is not None and before is not None and abs(p[0] - before[0]) + abs(p[1] - before[1]) <= 30:
+            self.sure = now
+        else:                                           # seen only once (food, a bubble?): not sure yet
+            p = self.follow(fish, now)
+        self.learn(p, fish)
+        if p is None:
+            return None
+        if self.at and now - self.at[2] > 600:          # it was away: start its place again
+            self.anchor = None
+        self.at = (p[0], p[1], now)
         if self.anchor is None or abs(p[0] - self.anchor[0]) + abs(p[1] - self.anchor[1]) > 12:
             self.anchor = (p[0], p[1], now)
         elif now - self.anchor[2] > self.STUCK:
             return None
         last = self.points[-1] if self.points else None
-        if last is None or now - last[0] >= 600 or abs(p[0] - last[1]) + abs(p[1] - last[2]) > 12:
+        if last is None or now - last[0] >= 600 or abs(p[0] - last[1]) + abs(p[1] - last[2]) > 9:
             self.points = (self.points + [[int(now), p[0], p[1]]])[-50:]
         return p
 
@@ -678,13 +730,18 @@ def main():
         log('favourite spots are off:', e)
         spots = None
 
-    next_report = 0
+    next_report, snail = 0, None
     try:
         while ff.poll() is None:
             t = time.time()
             try:
                 buf = picam2.capture_buffer('lores')
                 finder.update(*split_yuv420(buf, stride))
+                if spots and t >= spots.snail.next_look and not is_night() and not finder.dark and speech.body is None:
+                    spots.snail.next_look = t + SnailFinder.EVERY       # (not while a bubble covers the picture)
+                    frame = picam2.capture_array('main')
+                    small = Image.fromarray(np.ascontiguousarray(frame[:, :, :3])).resize((640, 480))
+                    snail = spots.snail.look(np.asarray(small), finder.pos, t)
                 if spots:
                     spots.look(finder, time.time(), is_night())
             except Exception as e:
@@ -695,16 +752,12 @@ def main():
                 log('Picasso is ' + ('in the picture at x=%d y=%d (found by %s)' % (p[0], p[1], finder.how) if p else 'not found') +
                     (' (dark)' if finder.dark else ''))
                 try:
-                    frame, snail = picam2.capture_array('main'), None
-                    if spots and not is_night() and not finder.dark:
-                        small = Image.fromarray(np.ascontiguousarray(frame[:, :, :3])).resize((640, 480))
-                        snail = spots.snail.look(np.asarray(small), finder.pos, t)
-                        if snail:
-                            log('the snail is on the glass at x=%d y=%d' % snail)
+                    if snail:
+                        log('the snail is at x=%d y=%d' % snail)
                     if SNAPS:
-                        save_snap(frame, finder, snail)
+                        save_snap(picam2.capture_array('main'), finder, snail)
                 except Exception as e:
-                    log('could not look for the snail or save a picture:', e)
+                    log('could not save test picture:', e)
             time.sleep(max(0.0, 0.25 - (time.time() - t)))   # about 4 checks a second
         log('ffmpeg stopped (code %s)' % ff.returncode)
     finally:
