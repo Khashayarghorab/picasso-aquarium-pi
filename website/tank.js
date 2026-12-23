@@ -9,7 +9,7 @@
     ['Left corner', 'in the left corner', 0, 3, 7, 12], ['Driftwood', 'by the driftwood', 3, 7, 7, 12], ['Gravel', 'over the gravel', 7, 11, 7, 12], ['Cave', 'by the cave', 11, 16, 7, 12]];
   // Colours of the glow, taken from Picasso: blue scales to red fins.
   const RAMP = [[43, 63, 196], [122, 63, 224], [232, 65, 92], [255, 179, 92]];
-  let data = null, when = 'today', picked = -1;
+  let data = null, when = 'today', picked = -1, past = null;     // past: an older day that is shown, or null
   function ring(i) {
     picked = i;
     const z = ZONES[i];
@@ -46,9 +46,10 @@
     });
     if (total) rows.sort((a, b) => b.n - a.n);
     const pct = (s) => s && s < .01 ? 'under 1%' : Math.round(s * 100) + '%';
+    if (data) $('fish-days').classList.toggle('off', when !== 'today');
     if (data) $('say').textContent = total
-      ? `${when === 'today' ? 'Today' : 'Since we started'}, he was most often ${ZONES[rows[0].i][1]}. The camera found him ${pct(Math.min(1, total / d.checks))} of the time.`
-      : when === 'today' ? 'No sightings yet today. The map fills in while his light is on, from 7 am to 10 pm in Calgary.' : 'The map is new. It fills in while his light is on, from 7 am to 10 pm in Calgary.';
+      ? `${when !== 'today' ? 'Since we started' : past ? 'On ' + dayName(past).replace('Yesterday, ', '') : 'Today'}, he was most often ${ZONES[rows[0].i][1]}. The camera found him ${pct(Math.min(1, total / d.checks))} of the time.`
+      : d.failed ? 'This day did not load. Please try again.' : when === 'today' && past ? 'Nobody saw him on this day.' : when === 'today' ? 'No sightings yet today. The map fills in while his light is on, from 7 am to 10 pm in Calgary.' : 'The map is new. It fills in while his light is on, from 7 am to 10 pm in Calgary.';
     const most = rows[0].share || 1;
     $('zones').replaceChildren(...rows.map((z) => {
       const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('span'), v = document.createElement('b');
@@ -61,23 +62,25 @@
   }
   // The snail's path: old parts are faint, new parts are bright. Dots mean the camera did not see it there.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function snail(list) {
-    if (!list || !list.length) return;
+  let run = 0;
+  function snail(list, past) {
+    run++;          // stops a path that is playing
+    $('snail-play').hidden = true; $('snail-time').textContent = ''; $('trail').innerHTML = ''; $('snail-me').style.display = 'none';
+    if (!list || !list.length) { $('snail-say').textContent = past ? 'Nobody saw the snail on this day.' : 'Not found yet. The path starts when the snail crawls a little in front of the camera.'; return; }
     const last = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - last[0]) / 60));
     const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
     const ago = min < 2 ? 'just now' : min < 60 ? n(min, 'minute') : min < 1440 ? n(Math.round(min / 60), 'hour') : n(Math.round(min / 1440), 'day');
     const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });
-    const [, x, y] = last, hidden = (a, b) => b[0] - a[0] > 1500 && Math.hypot(b[1] - a[1], b[2] - a[2]) > 25;
+    const [, x, y] = last, hidden = (a, b) => b[0] - a[0] > 600 && Math.hypot(b[1] - a[1], b[2] - a[2]) > 35;
     const where = `${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}`;
-    $('snail-say').textContent = `Last seen ${ago}, ${where}.`;
+    $('snail-say').textContent = past ? `This day it stopped ${where}.` : `Last seen ${ago}, ${where}.`;
     $('trail').innerHTML = list.slice(1).map((p, i) => `<line x1="${list[i][1]}" y1="${list[i][2]}" x2="${p[1]}" y2="${p[2]}"${hidden(list[i], p) ? ' class="gap"' : ''} opacity="${(.3 + .7 * (i + 1) / (list.length - 1)).toFixed(2)}"/>`).join('')
       + (list.length > 1 ? `<circle class="start" cx="${list[0][1]}" cy="${list[0][2]}" r="6"/>` : '');
     const me = $('snail-me'), put = (px, py) => me.setAttribute('transform', `translate(${px} ${py})`);
-    me.removeAttribute('hidden'); me.style.display = ''; put(x, y);
+    me.style.display = ''; put(x, y);
     if (list.length < 3) return;
     const btn = $('snail-play'), lines = [...$('trail').querySelectorAll('line')], label = $('snail-time');
     const idle = () => { label.textContent = `From ${clock(list[0][0])} to ${clock(last[0])}, Calgary time.`; btn.textContent = 'Play its path'; };
-    let run = 0;
     btn.hidden = false; idle();
     btn.onclick = () => {
       const id = ++run, ms = calm ? 0 : Math.min(12000, 2500 + list.length * 120), begin = performance.now();
@@ -92,9 +95,37 @@
       })(begin);
     };
   }
+  // Two arrows to step through saved days. The first view is live: today, or the last 24 hours.
+  const loaded = {};
+  const oneDay = async (x) => { const d = await (await fetch('/api/tank?day=' + x)).json(); if (!d.ready) throw 0; return (loaded[x] = d); };
+  const dayName = (x) => {
+    const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+    return (x === y ? 'Yesterday, ' : '') + new Date(x + 'T12:00:00Z').toLocaleDateString('en', { timeZone: 'UTC', month: 'long', day: 'numeric', ...(x.slice(0, 4) === y.slice(0, 4) ? {} : { year: 'numeric' }) });
+  };
+  function stepper(id, liveName, list, show) {
+    const box = $(id), [older, newer] = box.querySelectorAll('button'), label = box.querySelector('b'), days = [null, ...list.slice().reverse()];
+    let at = 0, asked = 0;
+    const draw = () => { label.textContent = days[at] ? dayName(days[at]) : liveName; older.disabled = at >= days.length - 1; newer.disabled = at === 0; };
+    const go = async (step) => {
+      at = Math.min(days.length - 1, Math.max(0, at + step)); draw();
+      const mine = ++asked, x = days[at];
+      if (!x) return show(null);
+      try { const d = loaded[x] || await oneDay(x); if (mine === asked) show(x, d); } catch { if (mine === asked) show(x, null); }
+    };
+    older.onclick = () => go(1); newer.onclick = () => go(-1);
+    box.hidden = days.length < 2; draw();
+  }
+  function setDays(d) {
+    stepper('snail-days', 'Last 24 hours', (d.days || []).filter((x) => x !== d.day), (x, got) => {
+      if (!x) return snail(d.snail);
+      snail(got ? got.snail : [], true);
+      if (!got) $('snail-say').textContent = 'This day did not load. Please try again.';
+    });
+    stepper('fish-days', 'Today', (d.fishDays || []).filter((x) => x !== d.day), (x, got) => { data.today = x ? (got ? got.fish : { failed: true }) : d.live; past = x; when = 'today'; draw(); });
+  }
   $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));
   draw();
-  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; snail(d.snail); if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
+  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; d.live = d.today; snail(d.snail); setDays(d); if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
     .catch(() => { $('say').textContent = 'The map did not load. Refresh the page to try again.'; });
 })();

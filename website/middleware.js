@@ -329,10 +329,21 @@ async function tankApi(request) {
   // The snail: [seconds, x, y] on a 640 x 480 picture. Shown: the last day, or at least the last place.
   const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
   const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
+  // Every day is kept by itself, for about one year. Snail: '2026-12-23' -> [[seconds, x, y], ...]. Picasso: '2026-12-23' -> { cells, checks }.
+  const DAYS = 'tank:snaildays', FISH = 'tank:fishdays', KEEP = 366, calgary = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dayOf = (p) => calgary.format(new Date(p[0] * 1000));
+  const points = (x) => { const l = parse(x); return Array.isArray(l) ? l.filter(point) : []; };
   try {
     if (request.method === 'GET') {
-      const [res] = await run([['GET', 'tank:map2']]), saved = parse(res?.result);
-      return json({ ready: true, today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+      const one = new URL(request.url).searchParams.get('day');
+      if (one !== null) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(one)) return json({ error: 'bad_request' }, 400);
+        const [res, fish] = await run([['HGET', DAYS, one], ['HGET', FISH, one]]);
+        return json({ ready: true, day: one, snail: points(res?.result), fish: clean(parse(fish?.result)) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+      }
+      const [res, names, fish] = await run([['GET', 'tank:map2'], ['HKEYS', DAYS], ['HKEYS', FISH]]), saved = parse(res?.result);
+      const sorted = (r) => (Array.isArray(r?.result) ? r.result : []).sort();
+      return json({ ready: true, day, days: sorted(names), fishDays: sorted(fish), today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const raw = await request.text();
@@ -350,8 +361,26 @@ async function tankApi(request) {
     if (d.v !== 2) return json({ ok: true, ignored: true }); // older Pi code sometimes counted the light bar as Picasso
     const saved = parse(res?.result);
     const add = (o) => { const c = clean(o); return { cells: c.cells.map((n, i) => n + d.cells[i]), checks: c.checks + d.checks }; };
+    const recent = Array.isArray(saved.snail) ? saved.snail.filter(point) : [], touched = [...new Set(snail.map(dayOf))], more = [];
+    if (touched.length) {
+      const had = await run([...touched.map((x) => ['HGET', DAYS, x]), ['HKEYS', DAYS]]);
+      touched.forEach((x, i) => {
+        const byTime = new Map([...points(had[i]?.result), ...recent, ...snail].filter((p) => dayOf(p) === x).map((p) => [p[0], p]));
+        more.push(['HSET', DAYS, x, JSON.stringify([...byTime.values()].sort((a, b) => a[0] - b[0]).slice(-1500))]);
+      });
+      const names = had[touched.length]?.result, old = Array.isArray(names) ? names.sort().slice(0, -KEEP) : [];
+      if (old.length) more.push(['HDEL', DAYS, ...old]);
+    }
+    const today = add(saved.day === day ? saved.today : null);
+    if (saved.day !== day) {            // the first counts of a new day: keep yesterday, and forget what is older than a year
+      if (saved.day && saved.today) more.push(['HSET', FISH, saved.day, JSON.stringify(clean(saved.today))]);
+      const [had] = await run([['HKEYS', FISH]]), old = Array.isArray(had?.result) ? had.result.sort().slice(0, 1 - KEEP) : [];
+      if (old.length) more.push(['HDEL', FISH, ...old]);
+    }
     await run([
-      ['SET', 'tank:map2', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all), snail: [...(Array.isArray(saved.snail) ? saved.snail : []), ...snail].slice(-400) })],
+      ...more,
+      ['HSET', FISH, day, JSON.stringify(today)],
+      ['SET', 'tank:map2', JSON.stringify({ day, today, all: add(saved.all), snail: [...recent, ...snail].slice(-400) })],
       ['EXPIRE', 'tank:owner', 2592000]
     ]);
     return json({ ok: true });
