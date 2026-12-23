@@ -5,21 +5,39 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0c3f55">
   <title>Statistics · Picasso's Aquarium</title>
-  <meta name="description" content="The countries Picasso's visitors come from.">
+  <meta name="description" content="Visits, focus time and the countries Picasso's visitors come from.">
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="/statistics/statistics.css">
+  <link rel="stylesheet" href="/statistics/statistics.css?v=2">
 </head>
 <body>
   <main>
     <a class="back" href="/">← Back to Picasso</a>
-    <header>
-      <h1>Picasso’s friends <em>everywhere.</em></h1>
+    <header><h1>Picasso’s friends <em>everywhere.</em></h1></header>
+    <p id="problem" class="note" role="status" hidden></p>
+    <dl class="tiles">
+      <div class="card"><dt>Here now</dt><dd id="t-here">–</dd></div>
+      <div class="card"><dt>Visits today</dt><dd id="t-visits">–</dd></div>
+      <div class="card"><dt>Focus time today</dt><dd id="t-focus">–</dd></div>
+      <div class="card"><dt>Snacks today</dt><dd id="t-snacks">–</dd></div>
+      <div class="card"><dt>Picasso’s answers today</dt><dd id="t-answers">–</dd></div>
+    </dl>
+    <section class="card daily">
+      <div class="bar-head"><h2>Last 30 days</h2>
+        <div class="tabs" role="group" aria-label="What to show">
+          <button type="button" data-show="visits" aria-pressed="true">Visits</button>
+          <button type="button" data-show="focus" aria-pressed="false">Focus time</button>
+          <button type="button" data-show="answers" aria-pressed="false">Answers</button>
+        </div></div>
+      <p id="readout" class="readout">Loading…</p>
+      <div id="bars" class="bars" role="img" aria-label="Bar chart, one bar per day"></div>
+      <div class="ends"><span id="d-first"></span><span>Today</span></div>
+    </section>
+    <div class="bar-head places"><h2>Where visits come from</h2>
       <div class="tabs" role="group" aria-label="Time">
         <button type="button" data-range="month" aria-pressed="true">This month</button>
         <button type="button" data-range="all" aria-pressed="false">All time</button>
-      </div>
-    </header>
+      </div></div>
     <div class="grid">
       <figure class="map card">
         <svg id="map" role="img" aria-label="World map of the countries visitors came from"></svg>
@@ -30,10 +48,14 @@
         <div class="card"><h2>Countries</h2><ol id="list"></ol></div>
       </section>
     </div>
-    <p class="note">One visit is counted per network each day. Only the country is counted: no names and no exact places. To avoid counting twice, a scrambled code is kept for 2 days, then deleted.</p>
+    <div class="pair">
+      <section class="card"><h2>How people found Picasso</h2><ol id="source"></ol></section>
+      <section class="card"><h2>Phone or computer</h2><ol id="device"></ol></section>
+    </div>
+    <p class="note">One visit is counted per network each day. These are only counts: no names, no exact places, and no messages. Counting visits started on December 22, 2026. To avoid counting twice, a scrambled code is kept for 2 days, then deleted.</p>
   </main>
   <script src="/statistics/map-data.js" defer></script>
-  <script src="/statistics/statistics.js" defer></script>
-  <script src="/visit.js" defer></script>
+  <script src="/statistics/statistics.js?v=2" defer></script>
+  <script src="/visit.js?v=2" defer></script>
 </body>
 </html>
