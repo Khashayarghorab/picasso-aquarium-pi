@@ -62,9 +62,9 @@
   }
   // The snail's path: old parts are faint, new parts are bright. Dots mean the camera did not see it there.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let run = 0;
+  let run = 0, playing = false, oldPath = null;     // oldPath: an older day of the snail that is shown, or null
   function snail(list, past) {
-    run++;          // stops a path that is playing
+    run++; playing = false;          // stops a path that is playing
     $('snail-play').hidden = true; $('snail-time').textContent = ''; $('trail').innerHTML = ''; $('snail-me').style.display = 'none';
     if (!list || !list.length) { $('snail-say').textContent = past ? 'Nobody saw the snail on this day.' : 'Not found yet. The path starts when the snail crawls a little in front of the camera.'; return; }
     const last = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - last[0]) / 60));
@@ -84,14 +84,14 @@
     btn.hidden = false; idle();
     btn.onclick = () => {
       const id = ++run, ms = calm ? 0 : Math.min(12000, 2500 + list.length * 120), begin = performance.now();
-      btn.textContent = 'Play again';
+      btn.textContent = 'Play again'; playing = true;
       (function step(now) {
         if (id !== run) return;
         const f = ms ? Math.min(1, Math.max(0, now - begin) / ms) : 1, at = f * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at)), k = at - i, p = list[i], q = list[i + 1];
         put(p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k);
         lines.forEach((l, j) => { l.style.visibility = j < i || f === 1 ? '' : 'hidden'; });
         label.textContent = clock(p[0] + (q[0] - p[0]) * k);
-        if (f < 1) requestAnimationFrame(step); else idle();
+        if (f < 1) requestAnimationFrame(step); else { playing = false; idle(); }
       })(begin);
     };
   }
@@ -117,6 +117,7 @@
   }
   function setDays(d) {
     stepper('snail-days', 'Last 24 hours', (d.days || []).filter((x) => x !== d.day), (x, got) => {
+      oldPath = x;
       if (!x) return snail(d.snail);
       snail(got ? got.snail : [], true);
       if (!got) $('snail-say').textContent = 'This day did not load. Please try again.';
@@ -126,6 +127,20 @@
   $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));
   draw();
-  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; d.live = d.today; snail(d.snail); setDays(d); if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
+  const get = async () => { const d = await (await fetch('/api/tank', { cache: 'no-cache' })).json(); if (!d.ready) throw 0; d.live = d.today; return d; };
+  function start(d) { data = d; past = oldPath = null; snail(d.snail); setDays(d); draw(); }
+  get().then((d) => { if (!d.today.checks && d.all.checks) when = 'all'; start(d); })
     .catch(() => { $('say').textContent = 'The map did not load. Refresh the page to try again.'; });
+  // Stay up to date by itself: every minute while the page is open, without disturbing what the visitor is doing.
+  async function refresh() {
+    if (document.hidden || !data) return;
+    let d; try { d = await get(); } catch { return; }
+    if (d.day !== data.day && !past && !oldPath && !playing) return start(d);
+    const shown = data.today;
+    Object.assign(data, d, past ? { today: shown } : {});
+    if (!$('zones').contains(document.activeElement)) draw();
+    if (!oldPath && !playing) snail(data.snail);
+  }
+  setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', refresh);
 })();
