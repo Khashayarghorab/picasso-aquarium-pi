@@ -46,7 +46,7 @@ Details are in [`youtube-stream/SETUP.md`](youtube-stream/SETUP.md).
 - Calm sounds made in the browser (water, rain, waves, fire, birds, chimes, music). No audio files.
 - A focus timer (25/5 or 50/10) and a full-screen focus mode.
 - "Picasso says" messages while you focus.
-- **Statistics page** (`/statistics`): a world map of the countries visits came from. Only the country is counted.
+- **Statistics page** (`/statistics`): visits, focus time, snacks and Picasso's answers per day, a world map of the countries, how people found the site, and phone or computer. Only counts are kept.
 - **Talk to Picasso:** a small box next to the video (and under the timer in focus mode). Picasso answers in a bubble on the live video.
 - A wishlist of gifts for Picasso's home. Ko-fi payments fill the progress bars by themselves.
 - "You and 3 others are here with Picasso": a live count of people on the site.
@@ -69,4 +69,4 @@ Secret settings live only in Vercel (Project > Settings > Environment Variables)
 
 ## Privacy
 
-The site keeps no names or emails. It stores only gift totals per wish, a daily limit of 40 messages per visitor, and Picasso's last 10 short video answers (never the visitor's name or exact words), and a random tab id for about 2 minutes for the live count. For the statistics page it counts visits per country, and keeps a scrambled network code for 2 days so one network is not counted twice in a day.
+The site keeps no names or emails. It stores only gift totals per wish, a daily limit of 40 messages per visitor, and Picasso's last 10 short video answers (never the visitor's name or exact words), and a random tab id for about 2 minutes for the live count. For the statistics page it keeps only counts (visits per country, kind of device, kind of website people came from), and keeps a scrambled network code for 2 days so one network is not counted twice in a day.
