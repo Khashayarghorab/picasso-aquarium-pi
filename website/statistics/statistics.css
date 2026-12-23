@@ -1,0 +1,30 @@
+:root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#eefbf6;background:#04161f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#0c3f55 0%,#072a38 55%,#04161f 100%) fixed}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 48px}
+a{color:#a6ecc9}
+.back{display:inline-block;padding:8px 0;text-decoration:none;font-weight:600;font-size:15px}.back:hover{text-decoration:underline}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:14px 0 24px}
+h1{margin:0;font-size:clamp(32px,4.4vw,48px);line-height:1.1;letter-spacing:-.035em}
+h1 em{font-family:Georgia,serif;font-weight:500;color:#a6ecc9}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#0a2c33;border:1px solid #76b2a059}
+.tabs button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none;color:#cfe7e4;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#c8f5e6;color:#06272d}
+.tabs button:focus-visible,.back:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.card{border-radius:20px;background:#0a2c33;border:1px solid #76b2a059;padding:22px}
+.map{margin:0;background:#072a38}
+.map svg{display:block;width:100%;height:auto}
+.map path{fill:none;stroke-width:6;stroke-linecap:round;stroke:#cfe7e4;stroke-opacity:.2}
+.map path.on{stroke:#9ff0e6;stroke-opacity:.8}
+.map .halo{fill:#5eead4;fill-opacity:.2}.map .pin{fill:#c8f5e6;stroke:#04161f;stroke-width:2}
+figcaption{margin-top:12px;font-size:14px;color:#cfe7e4}
+.side{display:grid;gap:20px}
+.total strong{display:block;font-size:38px;line-height:1.15;letter-spacing:-.03em}.total span{color:#cfe7e4}
+h2{margin:0 0 14px;font-size:17px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:14px;max-height:330px;overflow:auto}
+li div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}li b{color:#9ff0e6}
+li i{display:block;height:6px;margin-top:6px;border-radius:3px;background:#5eead4;min-width:6px}
+li.empty{color:#cfe7e4}
+.note{max-width:760px;margin:22px 0 0;font-size:14px;color:#cfe7e4}
+@media (max-width:860px){main{padding:20px 16px 40px}.grid{grid-template-columns:minmax(0,1fr)}.map{padding:14px}ol{max-height:none}}
