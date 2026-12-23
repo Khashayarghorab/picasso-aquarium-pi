@@ -682,8 +682,8 @@ class SnailFinder:
 # ---------------------------------------------------------------- favourite spots
 class SpotMap:
     """Counts where Picasso is, on a 16 x 12 grid, for the website's /tank page.
-    Looks every 2 seconds in the daytime and sends the counts every 10 minutes."""
-    COLS, ROWS, EVERY = 16, 12, 600
+    Looks every 2 seconds in the daytime and sends the counts every 2 minutes."""
+    COLS, ROWS, EVERY = 16, 12, 120
 
     def __init__(self, key_file=None):
         path = key_file or os.path.expanduser('~/.picasso-pi-key')
