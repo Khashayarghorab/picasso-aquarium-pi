@@ -306,6 +306,10 @@ def make_tail(fill, down=True):
     return Sprite(np.asarray(img))
 
 
+MOVE_AFTER = int(os.environ.get('BUBBLE_MOVE_AFTER', '150'))  # px Picasso must move before the bubble follows
+GLIDE = float(os.environ.get('BUBBLE_GLIDE', '0.03'))          # how fast it glides (0.08 was fast)
+
+
 class Speech:
     """What is on screen now, and where."""
     def __init__(self):
@@ -325,6 +329,7 @@ class Speech:
             self.until = time.time() + seconds
             self.anchored = anchored
             self.cur = None
+            self.target = None
         log('Picasso says:', text)
 
     def busy(self):
@@ -339,7 +344,11 @@ class Speech:
             # Every bubble follows Picasso while he is in the picture. If he swims
             # out, it stays where he was last seen. If he was never seen, it sits
             # in the bottom-left corner.
-            if fish is not None:
+            # Calm movement: only follow when Picasso has really moved away
+            # (more than MOVE_AFTER pixels), then glide there slowly.
+            if fish is not None and (self.target is None or
+                                     abs(fish[0] - self.target[0]) > MOVE_AFTER or
+                                     abs(fish[1] - self.target[1]) > MOVE_AFTER):
                 self.target = fish
             if self.target is None:
                 b.draw(frame, 34, H - b.h - 34)
@@ -348,8 +357,8 @@ class Speech:
             if self.cur is None:
                 self.cur = [tx, ty]
             else:                                        # glide smoothly after the fish
-                self.cur[0] += (tx - self.cur[0]) * 0.08
-                self.cur[1] += (ty - self.cur[1]) * 0.08
+                self.cur[0] += (tx - self.cur[0]) * GLIDE
+                self.cur[1] += (ty - self.cur[1]) * GLIDE
             fx, fy = self.cur
             gap = 70                                     # space between fish and tail tip
             above = fy - gap - 28 - b.h >= 10
