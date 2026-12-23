@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c3f55">
+  <meta name="theme-color" content="#0b3a4e">
   <title>Diary · Picasso's Aquarium</title>
   <meta name="description" content="Small news from Picasso’s tank: new gifts, new tricks and new things on the website.">
   <meta property="og:title" content="Diary · Picasso's Aquarium">
@@ -11,16 +11,19 @@
   <meta property="og:image" content="https://picassos-aquarium.vercel.app/photos/colours.jpg">
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="/pages.css">
+  <link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/shell.css?v=2">
+  <link rel="stylesheet" href="/pages.css?v=2">
 </head>
 <body>
+  <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37">Picasso’s Aquarium</a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about">About</a><a href="/tank">Spots</a><a href="/diary" aria-current="page">Diary</a><a href="/betta-care">Care</a><a href="/build">Build</a><a href="/statistics">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
-    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery">Gallery</a><a href="/about">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary" aria-current="page">Diary</a><a href="/betta-care">Betta care</a><a href="/build">Build your own</a><a href="/statistics">Statistics</a></nav>
-    <header><h1>Picasso’s <em>diary.</em></h1><p class="lead">Small news from a small fish.</p></header>
+    <div class="top"><h1>Picasso’s diary</h1><p class="lead">Small news from a small fish.</p></div>
     <ol id="diary" class="diary"><li>Loading…</li></ol>
-    <footer><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></footer>
   </main>
-  <script src="/diary.js" defer></script>
+  <footer class="foot"><a class="next" href="/betta-care"><img src="/photos/close-up.jpg" alt="" loading="lazy"><span>Next<b>How to care for a betta</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
+  <script src="/shell.js?v=2" defer></script>
+  <script src="/diary.js?v=2" defer></script>
   <script src="/visit.js?v=2" defer></script>
 </body>
 </html>

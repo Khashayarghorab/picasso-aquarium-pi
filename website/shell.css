@@ -1,0 +1,32 @@
+/* Fonts, top bar, footer and buttons: shared by every page except the main one */
+@font-face{font-family:Newsreader;src:url(/fonts/newsreader.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--deep:#04161f;--water:#0b3040;--foam:#eefbf6;--mist:#b9d3d3;--leaf:#a6ecc9;--scale:#8fa6ff;--fin:#ff7a6b;--line:#ffffff26;--serif:Newsreader,Georgia,serif;font:18px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--foam);background:var(--deep)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#0b3a4e 0,#062736 620px,var(--deep) 1300px) no-repeat var(--deep)}
+a{color:var(--leaf);text-underline-offset:.2em}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #5eead4;outline-offset:3px}
+button{font:inherit;color:inherit}
+.bar-top,main,.foot{width:100%;max-width:1240px;margin:0 auto;padding:0 32px}
+.bar-top{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:84px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--foam);text-decoration:none;font:500 23px/1 var(--serif);white-space:nowrap}.brand img{width:38px;height:auto}
+.pages{display:flex;align-items:center;gap:2px}.pages a{padding:10px 12px;color:var(--mist);text-decoration:none;font-size:16px;font-weight:500}.pages a:hover{color:#fff}
+.pages a[aria-current]{color:#fff;text-decoration:underline;text-decoration-color:var(--fin);text-decoration-thickness:2px;text-underline-offset:9px}
+.pages .live{margin-left:12px;padding:9px 18px;border-radius:99px;background:var(--foam);color:#06272d;font-weight:600}.pages .live:hover{background:#fff;color:#06272d}
+.open-pages{display:none}
+h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,7vw,92px);line-height:.98;letter-spacing:-.03em}h2{font-size:clamp(31px,3.6vw,46px);line-height:1.1;letter-spacing:-.02em}h3{font-size:25px;line-height:1.2;letter-spacing:-.01em}
+p{margin:0;text-wrap:pretty}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:8px 24px;border-radius:99px;background:var(--foam);color:#06272d;font-weight:600;text-decoration:none}.btn:hover{background:#fff}.btn.quiet{background:none;color:var(--foam);border:1px solid #ffffff59}.btn.quiet:hover{border-color:#fff}
+.foot{margin-top:120px;padding-bottom:36px}
+.next{position:relative;display:flex;align-items:flex-end;min-height:270px;padding:30px 34px;border-radius:6px;overflow:hidden;color:#fff;text-decoration:none;background:var(--water)}
+.next img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.next::after{content:"";position:absolute;inset:0;background:linear-gradient(75deg,#04161ff2 8%,#04161f8c 45%,#04161f1a)}
+.next span{position:relative;z-index:1;font-size:17px;color:#dcefee}.next b{display:block;font:500 clamp(34px,4.4vw,56px)/1.05 var(--serif);letter-spacing:-.02em;color:#fff}.next:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.14em}
+.foot p{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:26px;font-size:16px;color:var(--mist)}
+@media (max-width:980px){
+ .bar-top,main,.foot{padding-left:20px;padding-right:20px}.bar-top{min-height:70px}
+ .js .open-pages{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid #ffffff59;background:none;font-weight:600;font-size:16px;cursor:pointer}
+ .bar-top{flex-wrap:wrap}.pages{flex-wrap:wrap}
+ .js .pages{display:none;position:absolute;z-index:9;top:66px;left:20px;right:20px;flex-direction:column;align-items:stretch;padding:12px;border-radius:14px;background:#0b3040;box-shadow:0 20px 50px #000a}.js .pages.open{display:flex}.js .pages a{padding:12px 14px;font-size:18px}.js .pages .live{margin:8px 0 0;text-align:center}
+ .foot{margin-top:84px}.next{min-height:210px;padding:24px}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}

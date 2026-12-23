@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c3f55">
+  <meta name="theme-color" content="#0b3a4e">
   <title>About Picasso · Picasso's Aquarium</title>
   <meta name="description" content="Meet Picasso, a blue and red betta fish with his own live video and talking bubble.">
   <meta property="og:title" content="About Picasso · Picasso's Aquarium">
@@ -11,33 +11,27 @@
   <meta property="og:image" content="https://picassos-aquarium.vercel.app/photos/close-up.jpg">
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="/pages.css">
+  <link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/shell.css?v=2">
+  <link rel="stylesheet" href="/pages.css?v=2">
 </head>
 <body>
+  <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37">Picasso’s Aquarium</a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about" aria-current="page">About</a><a href="/tank">Spots</a><a href="/diary">Diary</a><a href="/betta-care">Care</a><a href="/build">Build</a><a href="/statistics">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
-    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery">Gallery</a><a href="/about" aria-current="page">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary">Diary</a><a href="/betta-care">Betta care</a><a href="/build">Build your own</a><a href="/statistics">Statistics</a></nav>
-    <header><h1>Meet <em>Picasso.</em></h1><p class="lead">A small fish with the colours of a painting. That is how he got his name.</p></header>
-    <div class="two">
-      <img class="photo" src="/photos/close-up.jpg" alt="Picasso from the side, blue body and red fins" width="640" height="640">
-      <dl class="card facts"><div><dt>Kind of fish</dt><dd>Betta (also called a Siamese fighting fish)</dd></div><div><dt>Age</dt><dd>About 2 years</dd></div><div><dt>Came home</dt><dd>Spring 2026</dd></div><div><dt>Colours</dt><dd>Blue and red</dd></div><div><dt>Home</dt><dd>A 20-gallon tank (about 75 litres)</dd></div><div><dt>Breakfast</dt><dd>Dried bloodworms, once a day</dd></div><div><dt>Favourite thing</dt><dd>Lying on a leaf</dd></div></dl>
-    </div>
-    <div class="text">
-      <h2>What he is like</h2>
-      <p>Picasso is calm. He swims a little, then he finds a leaf, lies down on it and rests. Then he swims again. If you can’t see him on the video, he may be behind the plants or in his cave.</p>
-      <h2>His day</h2>
-      <ul>
-        <li><b>Morning:</b> breakfast.</li>
-        <li><b>Daytime:</b> swimming, resting on leaves, and answering visitors.</li>
-        <li><b>10 pm:</b> his light goes off and he sleeps. Then the video is dark until morning (Calgary time).</li>
-      </ul>
-      <h2>How can a fish talk?</h2>
-      <p>He has some help. A small computer beside the tank finds him in the video and draws a speech bubble next to him. When you write to him on the website, a small AI writes his short answer. So the words are not really from Picasso, but the swimming is.</p>
-      <h2>Why this website?</h2>
-      <p>Watching a fish is calm, and calm helps you work. Khashayar, Picasso’s human, built this place so people can study and work with him, from anywhere.</p>
-      <p><a class="btn" href="/">Say hi to Picasso</a></p>
-    </div>
-    <footer><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></footer>
+    <div class="top"><h1>Meet Picasso</h1><p class="lead">A small fish with the colours of a painting. That is how he got his name.</p></div>
+    <section style="margin-top:52px" aria-label="Look closer"><div class="scene"><div class="stage"><img src="/photos/close-up.jpg" alt="Picasso from the side, blue body and red fins" width="640" height="640"><button type="button" class="pin" style="left:66%;top:42%" aria-label="Blue that is made of light"><i>1</i></button><button type="button" class="pin" style="left:47%;top:74%" aria-label="Red fins"><i>2</i></button><button type="button" class="pin" style="left:12%;top:33%" aria-label="A tail like a fan"><i>3</i></button><button type="button" class="pin" style="left:80%;top:52%" aria-label="Gills, and something extra"><i>4</i></button><button type="button" class="pin" style="left:91%;top:54%" aria-label="A mouth that points up"><i>5</i></button></div><ol class="key"><li><button type="button"><i>1</i><span><b>Blue that is made of light</b><span>Tiny crystals in his scales bounce blue light back. Move, and the blue changes.</span></span></button></li><li><button type="button"><i>2</i><span><b>Red fins</b><span>Long fins are beautiful, but heavy. They are one reason he swims slowly and rests a lot.</span></span></button></li><li><button type="button"><i>3</i><span><b>A tail like a fan</b><span>He opens it wide to show off. When he rests, it folds.</span></span></button></li><li><button type="button"><i>4</i><span><b>Gills, and something extra</b><span>He uses gills, but he also breathes air. Watch him swim up for a sip.</span></span></button></li><li><button type="button"><i>5</i><span><b>A mouth that points up</b><span>Bettas like to take food from the top of the water.</span></span></button></li></ol></div></section>
+    <section><p class="say">Picasso is a betta, about <b>2 years old</b>. He came home in <b>spring 2026</b>. He lives alone in a <b>20-gallon tank</b> with plants, stones and a cave. He eats dried bloodworms <b>once a day</b>. His favourite thing is to <b>lie on a leaf</b>, rest, and then swim again.</p></section>
+    <section><h2>His day</h2><p class="now" id="now">His light is on from 7 am to 10 pm, Calgary time.</p>
+      <div class="day" role="img" aria-label="A day from midnight to midnight. The light is on from 7 am to 10 pm."><span class="here" id="here" hidden><b></b></span></div>
+      <ul class="marks"><li style="left:0"><b>Midnight</b>Dark and quiet</li><li style="left:29.17%"><b>7 am</b>Light on, then breakfast</li><li style="left:54%"><b>Afternoon</b>Swimming, resting, answering you</li><li style="left:91.67%"><b>10 pm</b>Light off</li></ul>
+    </section>
+    <section class="talk"><img src="/photos/talking.jpg" alt="The live video with a speech bubble: You can do hard things. One small step at a time!" width="945" height="690" loading="lazy"><div><h2>How can a fish talk?</h2><ol class="chain"><li>You write to him on this website.</li><li>A small AI writes a short, kind answer.</li><li>The computer beside his tank finds him by his colours.</li><li>It draws the bubble next to him on the live video.</li></ol><p class="soft" style="margin-top:20px">So the words are not really his. The swimming is.</p></div></section>
+    <section><p class="say">Watching a fish is calm, and calm helps you work. Khashayar, Picasso’s human, built this place so people can study and work beside him, from anywhere.</p><div class="row"><a class="btn" href="/">Say hi to Picasso</a></div></section>
   </main>
+  <footer class="foot"><a class="next" href="/tank"><img src="/photos/tank-view.jpg" alt="" loading="lazy"><span>Next<b>His favourite spots</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
+  <script src="/shell.js?v=2" defer></script>
+  <script src="/scene.js?v=2" defer></script>
+  <script src="/about.js?v=2" defer></script>
   <script src="/visit.js?v=2" defer></script>
 </body>
 </html>

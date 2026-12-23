@@ -1,8 +1,8 @@
 [
-  { "date": "2026-12-22", "title": "A page with numbers", "text": "Now you can see how many people visit me, and from which countries." },
-  { "date": "2026-12-21", "title": "I can talk!", "text": "I have a speech bubble on the live video. Write to me and I will answer when I am in view.", "photo": "/photos/talking.jpg", "alt": "Picasso's speech bubble on the live video" },
-  { "date": "2026-12-18", "title": "My first video", "text": "My first video, Focus with Picasso, is on YouTube.", "link": "https://youtu.be/P3JR3qLwI00", "linkText": "Watch it" },
-  { "date": "2026-12-15", "title": "New live plants", "text": "Sara gave me live plants. More leaves to lie on!", "photo": "/photos/plants.jpg", "alt": "Green plants in the tank" },
-  { "date": "2026-12-14", "title": "A cave", "text": "Someone kind gave me a cave. If you can't find me, look there.", "photo": "/photos/cave.jpg", "alt": "The stone cave in the tank" },
-  { "date": "2026-12-05", "title": "A stand for my camera", "text": "Luna gave me a camera stand. Now the camera can watch me all day.", "photo": "/photos/camera-stand.jpg", "alt": "The camera on its stand" }
+  {"date": "2026-12-22", "title": "My website grew", "text": "Now I have a gallery, this diary, and a map of my favourite spots. You can also see how many people visit me.", "photo": "/photos/near-the-top.jpg", "alt": "Picasso near the top of the tank beside the plants"},
+  {"date": "2026-12-21", "title": "I can talk!", "text": "I have a speech bubble on the live video. Write to me and I will answer when I am in view.", "photo": "/photos/talking.jpg", "alt": "Picasso's speech bubble on the live video"},
+  {"date": "2026-12-18", "title": "My first video", "text": "My first video, Focus with Picasso, is on YouTube.", "link": "https://youtu.be/P3JR3qLwI00", "linkText": "Watch it"},
+  {"date": "2026-12-15", "title": "New live plants", "text": "Sara gave me live plants. More leaves to lie on!", "photo": "/photos/plants.jpg", "alt": "Green plants in the tank"},
+  {"date": "2026-12-14", "title": "A cave", "text": "Someone kind gave me a cave. If you can't find me, look there.", "photo": "/photos/cave.jpg", "alt": "The stone cave in the tank"},
+  {"date": "2026-12-05", "title": "A stand for my camera", "text": "Luna gave me a camera stand. Now the camera can watch me all day.", "photo": "/photos/camera-stand.jpg", "alt": "The camera on its stand"}
 ]

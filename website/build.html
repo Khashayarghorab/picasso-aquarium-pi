@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c3f55">
+  <meta name="theme-color" content="#0b3a4e">
   <title>Build your own fish cam · Picasso's Aquarium</title>
   <meta name="description" content="How to make a live fish camera with a Raspberry Pi: the parts, the steps and free open source code.">
   <meta property="og:title" content="Build your own fish cam · Picasso's Aquarium">
@@ -11,43 +11,25 @@
   <meta property="og:image" content="https://picassos-aquarium.vercel.app/photos/setup.jpg">
   <link rel="icon" href="/favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="/pages.css">
+  <link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/shell.css?v=2">
+  <link rel="stylesheet" href="/pages.css?v=2">
 </head>
 <body>
+  <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37">Picasso’s Aquarium</a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about">About</a><a href="/tank">Spots</a><a href="/diary">Diary</a><a href="/betta-care">Care</a><a href="/build" aria-current="page">Build</a><a href="/statistics">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
-    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery">Gallery</a><a href="/about">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary">Diary</a><a href="/betta-care">Betta care</a><a href="/build" aria-current="page">Build your own</a><a href="/statistics">Statistics</a></nav>
-    <header><h1>Build your own <em>fish cam.</em></h1><p class="lead">The parts and the steps behind Picasso’s live video. All the code is free.</p></header>
-    <div class="two">
-      <img class="photo tall" src="/photos/setup.jpg" alt="A small camera on a black stand, joined to a Raspberry Pi with a flat white cable" width="790" height="1180">
-      <section class="card"><h2>What you need</h2>
-        <ul>
-          <li><b>Raspberry Pi 4</b>, a small computer</li>
-          <li><b>A Raspberry Pi camera</b> and its flat cable</li>
-          <li><b>A stand</b> for the camera. Picasso’s is 3D-printed.</li>
-          <li><b>A case with a fan.</b> Making video all day makes the Pi warm.</li>
-          <li><b>A memory card</b> and a good power supply</li>
-          <li><b>A YouTube channel</b> for the live video</li>
-          <li><b>Good internet.</b> Picasso’s video uploads about 50 GB a day.</li>
-        </ul></section>
-    </div>
-    <h2 class="gap">The steps</h2>
-    <ol class="steps">
-      <li class="card"><h3>Turn on YouTube live</h3><p>Do this first. YouTube can make you wait up to 24 hours. Then copy your stream key and keep it secret.</p></li>
-      <li class="card"><h3>Set up the Pi</h3><p>Use Raspberry Pi Imager to put Raspberry Pi OS on the memory card. Turn on Wi-Fi and SSH there.</p></li>
-      <li class="card"><h3>Connect the camera</h3><p>Turn the Pi off before you touch the cable. Then test the camera:</p><pre>rpicam-hello -t 3000</pre></li>
-      <li class="card"><h3>Place the camera</h3><p>Put it outside the tank and look through the glass. Keep all electronics away from water.</p></li>
-      <li class="card"><h3>Start the video</h3><p>Get the code from GitHub and follow the setup guide. The video then starts by itself every time the Pi turns on.</p></li>
-      <li class="card"><h3>Make your fish talk</h3><p>The code can find a blue and red fish and draw a speech bubble. For other colours, you change a few numbers.</p></li>
-    </ol>
-    <p class="gap"><a class="btn" href="https://github.com/Khashayarghorab/picasso-aquarium-pi/blob/main/youtube-stream/SETUP.md" target="_blank" rel="noopener">Open the setup guide</a> <a class="btn quiet" href="https://github.com/Khashayarghorab/picasso-aquarium-pi" target="_blank" rel="noopener">See all the code</a></p>
-    <div class="text"><h2>Things I learned</h2>
-      <ul>
-        <li>If the Pi says “No cameras available”, turn it off and push the flat cable in again.</li>
-        <li>Light matters most. A blue fish looks black in a dark corner.</li>
-        <li>Never show your stream key to anyone. If you do, reset it in YouTube Studio.</li>
-      </ul></div>
-    <footer><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></footer>
+    <div class="top"><h1>Build your own fish cam</h1><p class="lead">This is the real setup beside Picasso’s tank. A small camera, a small computer, and free code.</p></div>
+    <section style="margin-top:52px" aria-label="Parts"><div class="scene"><div class="stage"><img src="/photos/setup.jpg" alt="A small camera on a black stand, joined to a Raspberry Pi with a flat white cable" width="790" height="1180"><button type="button" class="pin" style="left:38%;top:20%" aria-label="Camera"><i>1</i></button><button type="button" class="pin" style="left:23%;top:43%" aria-label="Stand"><i>2</i></button><button type="button" class="pin" style="left:50%;top:46%" aria-label="Flat cable"><i>3</i></button><button type="button" class="pin" style="left:69%;top:69%" aria-label="Raspberry Pi 4"><i>4</i></button><button type="button" class="pin" style="left:29%;top:77%" aria-label="Power"><i>5</i></button></div><ol class="key"><li><button type="button"><i>1</i><span><b>Camera</b><span>A Raspberry Pi camera in a small case.</span></span></button></li><li><button type="button"><i>2</i><span><b>Stand</b><span>Holds the camera still. Picasso’s is 3D-printed.</span></span></button></li><li><button type="button"><i>3</i><span><b>Flat cable</b><span>Joins the camera to the Pi. Push it in all the way.</span></span></button></li><li><button type="button"><i>4</i><span><b>Raspberry Pi 4</b><span>Makes the video and sends it to YouTube. The case has a fan, because this is warm work.</span></span></button></li><li><button type="button"><i>5</i><span><b>Power</b><span>A good power supply. It runs day and night.</span></span></button></li></ol></div>
+      <p class="small" style="margin-top:28px">You also need a memory card, a YouTube channel, and good internet. Picasso’s video uploads about 50 GB a day.</p></section>
+    <section><h2>Six steps</h2><div class="prog"><i id="prog"></i><span id="done" role="status">0 of 6 done</span></div>
+      <ol class="steps"><li><h3>Turn on YouTube live</h3><div><p>Do this first, because YouTube can make you wait up to 24 hours. Copy your stream key and keep it secret.</p></div><label class="tick"><input type="checkbox" aria-label="Turn on YouTube live: done">Done</label></li><li><h3>Set up the Pi</h3><div><p>Use Raspberry Pi Imager to put Raspberry Pi OS on the card. Turn on Wi-Fi and SSH there.</p></div><label class="tick"><input type="checkbox" aria-label="Set up the Pi: done">Done</label></li><li><h3>Connect the camera</h3><div><p>Turn the Pi off before you touch the cable. Turn it on again and test the camera.</p><div class="code"><pre>rpicam-hello -t 3000</pre><button type="button">Copy</button></div></div><label class="tick"><input type="checkbox" aria-label="Connect the camera: done">Done</label></li><li><h3>Place the camera</h3><div><p>Put it outside the tank and look through the glass. Keep all electronics away from water.</p></div><label class="tick"><input type="checkbox" aria-label="Place the camera: done">Done</label></li><li><h3>Start the video</h3><div><p>Get the code, then follow the setup guide. After that, the video starts by itself when the Pi turns on.</p><div class="code"><pre>git clone https://github.com/Khashayarghorab/picasso-aquarium-pi.git</pre><button type="button">Copy</button></div></div><label class="tick"><input type="checkbox" aria-label="Start the video: done">Done</label></li><li><h3>Make your fish talk</h3><div><p>The code finds a blue and red fish and draws a bubble next to him. For other colours, you change a few numbers.</p></div><label class="tick"><input type="checkbox" aria-label="Make your fish talk: done">Done</label></li></ol>
+      <div class="row"><a class="btn" href="https://github.com/Khashayarghorab/picasso-aquarium-pi/blob/main/youtube-stream/SETUP.md" target="_blank" rel="noopener">Open the setup guide</a><a class="btn quiet" href="https://github.com/Khashayarghorab/picasso-aquarium-pi" target="_blank" rel="noopener">See all the code</a></div></section>
+    <section><h2>What went wrong for us</h2><div class="notes"><div><h3>“No cameras available”</h3><p>Turn the Pi off and push the flat cable in again.</p></div><div><h3>A black fish</h3><p>Blue looks black in a dark corner. Good light matters more than a good camera.</p></div><div><h3>A stream key on screen</h3><p>Never show your key to anyone. If you do, reset it in YouTube Studio.</p></div></div></section>
   </main>
+  <footer class="foot"><a class="next" href="/statistics"><img src="/photos/talking.jpg" alt="" loading="lazy"><span>Next<b>Who visits Picasso</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
+  <script src="/shell.js?v=2" defer></script>
+  <script src="/scene.js?v=2" defer></script>
+  <script src="/build.js?v=2" defer></script>
   <script src="/visit.js?v=2" defer></script>
 </body>
 </html>

@@ -2,43 +2,66 @@
 (() => {
   const COLS = 16, ROWS = 12, $ = (id) => document.getElementById(id);
   const tabs = [...document.querySelectorAll('[data-when]')];
-  // Names for parts of the tank, as the live camera sees it.
-  function spot(i) {
-    const c = i % COLS, r = Math.floor(i / COLS);
-    if (r < 3) return c < 6 ? 'Top left, by the surface' : c < 11 ? 'Top middle, by the surface' : 'Top right, by the surface';
-    if (r < 7) return c < 6 ? 'By the small plants' : c < 8 ? 'Open water' : c < 13 ? 'In the big plant' : 'Far right side';
-    return c < 3 ? 'Bottom left corner' : c < 7 ? 'By the driftwood' : c < 11 ? 'On the gravel' : 'By the cave';
+  // Parts of the tank, as the live camera sees it: name, how to say it, first column, end column, first row, end row.
+  const ZONES = [
+    ['Top left', 'near the top, on the left', 0, 6, 0, 3], ['Top middle', 'near the top, in the middle', 6, 11, 0, 3], ['Top right', 'near the top, on the right', 11, 16, 0, 3],
+    ['Small plants', 'by the small plants', 0, 6, 3, 7], ['Open water', 'in the open water', 6, 8, 3, 7], ['Big plant', 'in the big plant', 8, 13, 3, 7], ['Right side', 'on the right side', 13, 16, 3, 7],
+    ['Left corner', 'in the left corner', 0, 3, 7, 12], ['Driftwood', 'by the driftwood', 3, 7, 7, 12], ['Gravel', 'over the gravel', 7, 11, 7, 12], ['Cave', 'by the cave', 11, 16, 7, 12]];
+  // Colours of the glow, taken from Picasso: blue scales to red fins.
+  const RAMP = [[43, 63, 196], [122, 63, 224], [232, 65, 92], [255, 179, 92]];
+  let data = null, when = 'today', picked = -1;
+  function ring(i) {
+    picked = i;
+    const z = ZONES[i];
+    $('ring').innerHTML = z ? `<rect x="${z[2] * 40 + 4}" y="${z[4] * 40 + 4}" width="${(z[3] - z[2]) * 40 - 8}" height="${(z[5] - z[4]) * 40 - 8}"/>` : '';
+    document.querySelectorAll('.zones button').forEach((b) => b.classList.toggle('on', Number(b.dataset.z) === i));
   }
-  let data = null, when = 'today';
-  function draw() {
-    tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
-    if (!data) return;
-    const d = data[when] || {}, cells = d.cells || [], total = cells.reduce((a, b) => a + b, 0), ctx = $('heat').getContext('2d');
-    ctx.clearRect(0, 0, 640, 480);
-    if (total) {
-      const top = Math.max(...cells);
-      ctx.globalCompositeOperation = 'lighter';
+  function glow(cells) {
+    const c = $('heat'), ctx = c.getContext('2d'), out = ctx.createImageData(320, 240), top = Math.max(...cells, 0);
+    if (top) {
+      // Spread each count softly over its neighbours, so the map looks like a cloud and not like squares.
+      const R = 28, blob = new Float32Array(320 * 240);
       cells.forEach((n, i) => {
         if (!n) return;
-        const x = (i % COLS + .5) * 40, y = (Math.floor(i / COLS) + .5) * 40, s = Math.sqrt(n / top);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, 52);
-        g.addColorStop(0, `rgba(${Math.round(60 + 195 * s)},${Math.round(190 - 10 * s)},${Math.round(180 - 130 * s)},${.18 + .72 * s})`);
-        g.addColorStop(1, 'rgba(60,150,150,0)');
-        ctx.fillStyle = g; ctx.fillRect(x - 52, y - 52, 104, 104);
+        const x = (i % COLS + .5) * 20, y = (Math.floor(i / COLS) + .5) * 20, r = R * 2;
+        for (let v = Math.max(0, y - r | 0); v < Math.min(240, y + r); v++) for (let u = Math.max(0, x - r | 0); u < Math.min(320, x + r); u++) blob[v * 320 + u] += n * Math.exp(-((u - x) ** 2 + (v - y) ** 2) / (R * R * .6));
+      });
+      const max = blob.reduce((a, b) => Math.max(a, b), 0);
+      blob.forEach((n, i) => {
+        const s = Math.sqrt(n / max); if (s < .06) return;
+        const p = Math.min(s * 3, 2.999), k = p | 0, f = p - k;
+        for (let q = 0; q < 3; q++) out.data[i * 4 + q] = RAMP[k][q] + (RAMP[k + 1][q] - RAMP[k][q]) * f;
+        out.data[i * 4 + 3] = Math.min(1, (s - .06) * 1.7) * 205;
       });
     }
-    const by = {};
-    cells.forEach((n, i) => { if (n) by[spot(i)] = (by[spot(i)] || 0) + n; });
-    const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
-    $('fav').textContent = rows.length ? rows[0][0] : 'Not seen yet';
-    $('seen').textContent = d.checks ? Math.round(total / d.checks * 100) + '%' : '–';
-    $('top').replaceChildren(...(rows.length ? rows.slice(0, 5).map(([n, v]) => {
-      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
-      a.textContent = n; b.textContent = Math.round(v / total * 100) + '%'; li.append(a, b); return li;
-    }) : [Object.assign(document.createElement('li'), { textContent: when === 'today' ? 'Nothing yet today. Come back later, or see All time.' : 'Picasso’s computer has not sent anything yet.' })]));
-    $('heat').setAttribute('aria-label', rows.length ? 'Map of where Picasso was seen. Most often: ' + rows[0][0] : 'No sightings yet');
+    ctx.putImageData(out, 0, 0);
   }
+  function draw() {
+    tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
+    const d = (data && data[when]) || {}, cells = d.cells || [], total = cells.reduce((a, b) => a + b, 0);
+    glow(cells);
+    const rows = ZONES.map((z, i) => {
+      let n = 0; for (let r = z[4]; r < z[5]; r++) for (let c = z[2]; c < z[3]; c++) n += cells[r * COLS + c] || 0;
+      return { i, name: z[0], n, share: total ? n / total : 0 };
+    });
+    if (total) rows.sort((a, b) => b.n - a.n);
+    const pct = (s) => s && s < .01 ? 'under 1%' : Math.round(s * 100) + '%';
+    if (data) $('say').textContent = total
+      ? `${when === 'today' ? 'Today' : 'Since we started'}, he was most often ${ZONES[rows[0].i][1]}. The camera found him ${pct(Math.min(1, total / d.checks))} of the time.`
+      : when === 'today' ? 'No sightings yet today. The map fills in while his light is on, from 7 am to 10 pm in Calgary.' : 'The map is new. It fills in while his light is on, from 7 am to 10 pm in Calgary.';
+    const most = rows[0].share || 1;
+    $('zones').replaceChildren(...rows.map((z) => {
+      const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('span'), v = document.createElement('b');
+      b.type = 'button'; b.dataset.z = z.i; a.textContent = z.name; b.append(a);
+      if (total) { const bar = document.createElement('i'); v.textContent = pct(z.share); bar.style.width = z.share / most * 100 + '%'; bar.hidden = !z.n; b.append(v, bar); }
+      b.addEventListener('pointerenter', () => ring(z.i)); b.addEventListener('focus', () => ring(z.i)); b.addEventListener('click', () => ring(z.i));
+      li.append(b); return li;
+    }));
+    ring(picked);
+  }
+  $('zones').addEventListener('pointerleave', () => ring(-1));
   tabs.forEach((b) => b.addEventListener('click', () => { when = b.dataset.when; draw(); }));
-  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; draw(); })
-    .catch(() => { $('fav').textContent = 'Can’t load right now'; });
+  draw();
+  fetch('/api/tank').then((r) => r.json()).then((d) => { if (!d.ready) throw 0; data = d; if (!d.today.checks && d.all.checks) when = 'all'; draw(); })
+    .catch(() => { $('say').textContent = 'The map did not load. Refresh the page to try again.'; });
 })();
