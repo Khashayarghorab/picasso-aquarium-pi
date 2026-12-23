@@ -15,7 +15,7 @@ What it does:
 Settings (in /etc/picasso-stream.env, all optional except the key):
   YOUTUBE_KEY=...        your stream key (never share it)
   FISH_SNAPS=0           stop saving a test picture every minute (~/picasso-snaps, newest 60)
-  FISH_MEMORY=10         seconds to remember where Picasso was
+  FISH_MEMORY=4          seconds to remember where Picasso was
   CAM_EV=0.5             camera brightness (0 = normal, 1 = brighter)
   BITRATE=4500000        video bits per second
   SAY_EVERY_MIN=5        minutes between Picasso's own sayings
@@ -148,7 +148,8 @@ class FishFinder:
     BLUE_U = int(os.environ.get('FISH_BLUE', '30'))     # how blue a pixel must be (U - 128)
     RED_V = int(os.environ.get('FISH_RED', '12'))       # how red a pixel must be (V - 128)
     MOTION = int(os.environ.get('FISH_MOTION', '14'))   # how much brighter/darker than the empty tank
-    MEMORY = float(os.environ.get('FISH_MEMORY', '10')) # seconds to remember his last place
+    MEMORY = float(os.environ.get('FISH_MEMORY', '4'))  # seconds to remember his last place
+    NEAR = 260          # movement only counts this close (video px) to where he was last seen
     IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.1'))  # water surface ripples: ignore for movement
     MIN_Y = 30          # colour: ignore very dark pixels (dark pebbles, shadows)
     MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
@@ -163,6 +164,8 @@ class FishFinder:
         self.dark = False
         self.bg = None
         self.last_mask = None
+        self.last_seen = None
+        self.last_colour = -1e9
 
     @staticmethod
     def _densest(mask, k=7):
@@ -205,7 +208,7 @@ class FishFinder:
             moving[:] = False
         still = ~moving
         self.bg[still] += 0.03 * (yf[still] - self.bg[still])      # learn quickly where nothing moves
-        self.bg[moving] += 0.002 * (yf[moving] - self.bg[moving])  # and very slowly where something does
+        self.bg[moving] += 0.01 * (yf[moving] - self.bg[moving])   # and slowly where something does
 
         self.last_mask = colour | moving
         found, spot, how = False, None, ''
@@ -214,13 +217,24 @@ class FishFinder:
                 n, cy, cx = self._densest(colour)
                 if n >= self.MIN_PIXELS:
                     found, spot, how = True, self._centre(colour, cy, cx), 'colour'
-            if not found:
-                n, cy, cx = self._densest(moving)
+            # Movement is only a helper: it keeps following him into dark spots,
+            # close to where colour last saw him. It never "finds" him far away,
+            # so swaying plants or old shadows can't pull the bubble around.
+            if not found and self.last_seen is not None and now - self.last_colour < 30:
+                lx, ly = self.last_seen
+                r = int(self.NEAR / SCALE)
+                cx0, cy0 = int(lx / SCALE), int(ly / SCALE)
+                near = np.zeros_like(moving)
+                near[max(cy0 - r, 0):cy0 + r, max(cx0 - r, 0):cx0 + r] = True
+                n, cy, cx = self._densest(moving & near)
                 if n >= self.MIN_MOVING:
-                    found, spot, how = True, self._centre(moving, cy, cx), 'moving'
+                    found, spot, how = True, self._centre(moving & near, cy, cx), 'moving'
         self.hits = (self.hits + [found])[-5:]
         if found and sum(self.hits) >= 3:
             self.pos, self.how, self.seen_at = spot, how, now
+            self.last_seen = spot
+            if how == 'colour':
+                self.last_colour = now
         if now - self.seen_at > self.MEMORY:
             self.pos, self.how = None, ''
         return self.pos
@@ -306,8 +320,8 @@ def make_tail(fill, down=True):
     return Sprite(np.asarray(img))
 
 
-MOVE_AFTER = int(os.environ.get('BUBBLE_MOVE_AFTER', '150'))  # px Picasso must move before the bubble follows
-GLIDE = float(os.environ.get('BUBBLE_GLIDE', '0.03'))          # how fast it glides (0.08 was fast)
+MOVE_AFTER = int(os.environ.get('BUBBLE_MOVE_AFTER', '90'))  # px Picasso must move before the bubble follows
+GLIDE = float(os.environ.get('BUBBLE_GLIDE', '0.05'))          # how fast it glides (0.08 was fast)
 
 
 class Speech:
