@@ -19,11 +19,13 @@ Settings (in /etc/picasso-stream.env, all optional except the key):
   CAM_EV=0.5             camera brightness (0 = normal, 1 = brighter)
   BITRATE=4500000        video bits per second
   SAY_EVERY_MIN=5        minutes between Picasso's own sayings
+  PI_TOKEN=...           secret shared with the website; saves visitors' questions in ~/picasso-questions
   PICASSO_SITE=https://picassos-aquarium.vercel.app
 
 Test without the camera:
   python3 picasso_live.py --preview photo.jpg out.jpg "Some text"
 """
+import csv
 import json
 import os
 import random
@@ -467,6 +469,73 @@ class Talker(threading.Thread):
             time.sleep(1)
 
 
+# ---------------------------------------------------------------- saving questions
+class QuestionSaver(threading.Thread):
+    """Every 5 minutes, take new questions from the website and add them to a file,
+    one file per month: ~/picasso-questions/2026-12.csv (opens in Excel).
+    The website deletes its copy only after the Pi has saved it."""
+    EVERY = 300
+
+    def __init__(self, token, folder=None):
+        super().__init__(daemon=True)
+        self.token = token
+        self.folder = folder or os.path.expanduser('~/picasso-questions')
+        os.makedirs(self.folder, mode=0o700, exist_ok=True)
+        self.mark = os.path.join(self.folder, '.last')     # time of the last saved question
+        try:
+            with open(self.mark) as f:
+                self.last = int(f.read())
+        except (OSError, ValueError):
+            self.last = 0
+
+    def call(self, body=None):
+        req = urllib.request.Request(
+            SITE + '/api/questions', data=None if body is None else json.dumps(body).encode(),
+            headers={'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json',
+                     'User-Agent': 'picasso-pi'})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r)
+
+    @staticmethod
+    def safe(text):
+        """Excel runs cells that start with = + - @ as formulas, so make them plain text."""
+        text = ' '.join(str(text).split())[:300]
+        return "'" + text if text[:1] in ('=', '+', '-', '@') else text
+
+    def save(self, items):
+        for it in items:
+            t = int(it['t'])
+            if t <= self.last:
+                continue                                   # already saved before
+            when = datetime.fromtimestamp(t / 1000, TZ)
+            path = os.path.join(self.folder, when.strftime('%Y-%m') + '.csv')
+            new = not os.path.exists(path)
+            with open(path, 'a', newline='', encoding='utf-8-sig' if new else 'utf-8') as f:
+                w = csv.writer(f)
+                if new:
+                    w.writerow(['date', 'time', 'question', "picasso's answer"])
+                w.writerow([when.strftime('%Y-%m-%d'), when.strftime('%H:%M'), self.safe(it.get('q', '')),
+                            self.safe(it.get('a', '')) or '(not answered)'])
+            self.last = t
+            with open(self.mark, 'w') as f:
+                f.write(str(t))
+
+    def step(self):
+        items = sorted(self.call().get('items', []), key=lambda e: e['t'])
+        if items:
+            self.save(items)
+            self.call({'upTo': int(items[-1]['t'])})
+            log('saved %d question(s)' % len(items))
+
+    def run(self):
+        while True:
+            try:
+                self.step()
+            except Exception as e:
+                log('could not save questions:', e)
+            time.sleep(self.EVERY)
+
+
 # ---------------------------------------------------------------- test pictures
 SNAPS = os.environ.get('FISH_SNAPS', '1') != '0'
 SNAP_DIR = os.path.expanduser(os.environ.get('FISH_SNAP_DIR', '~/picasso-snaps'))
@@ -549,6 +618,12 @@ def main():
     picam2.start_recording(encoder, FileOutput(ff.stdin))
     log('streaming to YouTube with the talking bubble')
     Talker(finder, speech).start()
+    token = os.environ.get('PI_TOKEN', '').strip()
+    if token:
+        try:
+            QuestionSaver(token).start()
+        except Exception as e:      # never let this stop the stream
+            log('question saver could not start:', e)
 
     next_report = 0
     try:

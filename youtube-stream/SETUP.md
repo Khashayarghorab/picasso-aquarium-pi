@@ -112,3 +112,17 @@ Test on a photo without the camera:
 ```bash
 python3 picasso_live.py --preview photo.jpg out.jpg "Hello!"
 ```
+
+## Save what people ask
+
+The Pi can save every question from the website, with Picasso's answer, in
+`~/picasso-questions` (one CSV file per month). It needs a secret word that the Pi and
+Vercel share. Make it on the Pi:
+
+```bash
+T=$(openssl rand -hex 24); printf '\nPI_TOKEN=%s\n' "$T" | sudo tee -a /etc/picasso-stream.env >/dev/null; echo "$T"
+```
+
+Add the same value in Vercel (Project > Settings > Environment Variables) as `PI_TOKEN`,
+redeploy, then restart the stream: `sudo systemctl restart picasso-stream`.
+Never put this value in the repository.
