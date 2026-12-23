@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c3f55">
+  <title>Gallery · Picasso's Aquarium</title>
+  <meta name="description" content="Photos of Picasso the betta fish, his tank, and the gifts that helped his home grow.">
+  <meta property="og:title" content="Gallery · Picasso's Aquarium">
+  <meta property="og:description" content="Photos of Picasso the betta fish, his tank, and the gifts that helped his home grow.">
+  <meta property="og:image" content="https://picassos-aquarium.vercel.app/photos/colours.jpg">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+  <main>
+    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery" aria-current="page">Gallery</a><a href="/about">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary">Diary</a><a href="/betta-care">Betta care</a><a href="/build">Build your own</a><a href="/statistics">Statistics</a></nav>
+    <header><h1>Picasso, <em>up close.</em></h1><p class="lead">Press a photo to see it bigger.</p></header>
+    <section class="shots" aria-label="Photos">
+      <button type="button" class="shot" data-full="/photos/colours.jpg"><img src="/photos/colours.jpg" alt="Picasso swimming, with a blue body and wide red and blue fins" width="1280" height="720" loading="lazy"><span>Showing off his colours</span></button>
+      <button type="button" class="shot" data-full="/photos/close-up.jpg"><img src="/photos/close-up.jpg" alt="Close view of Picasso from the side" width="640" height="640" loading="lazy"><span>Up close</span></button>
+      <button type="button" class="shot" data-full="/photos/near-the-top.jpg"><img src="/photos/near-the-top.jpg" alt="Picasso near the top of the tank beside the plants" width="1125" height="846" loading="lazy"><span>A swim near the top</span></button>
+      <button type="button" class="shot" data-full="/photos/talking.jpg"><img src="/photos/talking.jpg" alt="The live video with a speech bubble: You can do hard things. One small step at a time!" width="945" height="690" loading="lazy"><span>Talking on the live video</span></button>
+      <button type="button" class="shot" data-full="/photos/tank.jpg"><img src="/photos/tank.jpg" alt="The whole tank with plants, a cave, driftwood and stones" width="885" height="545" loading="lazy"><span>His home. Can you find his tail?</span></button>
+      <button type="button" class="shot" data-full="/photos/beside-tank.jpg"><img src="/photos/beside-tank.jpg" alt="The small camera and Raspberry Pi beside the tank" width="960" height="1015" loading="lazy"><span>The camera watches from outside</span></button>
+    </section>
+    <h2 class="gap">His home, growing</h2>
+    <p>Kind people gave these things to Picasso.</p>
+    <div class="three">
+      <article class="card pic"><img src="/photos/plants.jpg" alt="Green plants in the tank" loading="lazy"><div><h3>Live plants</h3><p>From Sara, December 15</p></div></article>
+      <article class="card pic"><img src="/photos/cave.jpg" alt="The stone cave with dark stones around it" loading="lazy"><div><h3>A cave to hide in</h3><p>From someone kind, December 14</p></div></article>
+      <article class="card pic"><img src="/photos/camera-stand.jpg" alt="The camera on its black 3D-printed stand" loading="lazy"><div><h3>A stand for the camera</h3><p>From Luna, December 5</p></div></article>
+    </div>
+    <p class="gap"><a class="btn" href="/#help">See Picasso’s wishlist</a></p>
+    <dialog id="viewer" aria-label="Photo"><img id="big" alt=""><div class="bar"><button type="button" id="prev">Previous</button><span id="cap"></span><button type="button" id="next">Next</button><button type="button" id="shut">Close</button></div></dialog>
+    <footer><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></footer>
+  </main>
+  <script src="/gallery.js" defer></script>
+  <script src="/visit.js?v=2" defer></script>
+</body>
+</html>

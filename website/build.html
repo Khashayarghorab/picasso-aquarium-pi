@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c3f55">
+  <title>Build your own fish cam · Picasso's Aquarium</title>
+  <meta name="description" content="How to make a live fish camera with a Raspberry Pi: the parts, the steps and free open source code.">
+  <meta property="og:title" content="Build your own fish cam · Picasso's Aquarium">
+  <meta property="og:description" content="How to make a live fish camera with a Raspberry Pi: the parts, the steps and free open source code.">
+  <meta property="og:image" content="https://picassos-aquarium.vercel.app/photos/setup.jpg">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+  <main>
+    <nav class="menu" aria-label="Pages"><a href="/">Watch live</a><a href="/gallery">Gallery</a><a href="/about">About Picasso</a><a href="/tank">Favourite spots</a><a href="/diary">Diary</a><a href="/betta-care">Betta care</a><a href="/build" aria-current="page">Build your own</a><a href="/statistics">Statistics</a></nav>
+    <header><h1>Build your own <em>fish cam.</em></h1><p class="lead">The parts and the steps behind Picasso’s live video. All the code is free.</p></header>
+    <div class="two">
+      <img class="photo tall" src="/photos/setup.jpg" alt="A small camera on a black stand, joined to a Raspberry Pi with a flat white cable" width="790" height="1180">
+      <section class="card"><h2>What you need</h2>
+        <ul>
+          <li><b>Raspberry Pi 4</b>, a small computer</li>
+          <li><b>A Raspberry Pi camera</b> and its flat cable</li>
+          <li><b>A stand</b> for the camera. Picasso’s is 3D-printed.</li>
+          <li><b>A case with a fan.</b> Making video all day makes the Pi warm.</li>
+          <li><b>A memory card</b> and a good power supply</li>
+          <li><b>A YouTube channel</b> for the live video</li>
+          <li><b>Good internet.</b> Picasso’s video uploads about 50 GB a day.</li>
+        </ul></section>
+    </div>
+    <h2 class="gap">The steps</h2>
+    <ol class="steps">
+      <li class="card"><h3>Turn on YouTube live</h3><p>Do this first. YouTube can make you wait up to 24 hours. Then copy your stream key and keep it secret.</p></li>
+      <li class="card"><h3>Set up the Pi</h3><p>Use Raspberry Pi Imager to put Raspberry Pi OS on the memory card. Turn on Wi-Fi and SSH there.</p></li>
+      <li class="card"><h3>Connect the camera</h3><p>Turn the Pi off before you touch the cable. Then test the camera:</p><pre>rpicam-hello -t 3000</pre></li>
+      <li class="card"><h3>Place the camera</h3><p>Put it outside the tank and look through the glass. Keep all electronics away from water.</p></li>
+      <li class="card"><h3>Start the video</h3><p>Get the code from GitHub and follow the setup guide. The video then starts by itself every time the Pi turns on.</p></li>
+      <li class="card"><h3>Make your fish talk</h3><p>The code can find a blue and red fish and draw a speech bubble. For other colours, you change a few numbers.</p></li>
+    </ol>
+    <p class="gap"><a class="btn" href="https://github.com/Khashayarghorab/picasso-aquarium-pi/blob/main/youtube-stream/SETUP.md" target="_blank" rel="noopener">Open the setup guide</a> <a class="btn quiet" href="https://github.com/Khashayarghorab/picasso-aquarium-pi" target="_blank" rel="noopener">See all the code</a></p>
+    <div class="text"><h2>Things I learned</h2>
+      <ul>
+        <li>If the Pi says “No cameras available”, turn it off and push the flat cable in again.</li>
+        <li>Light matters most. A blue fish looks black in a dark corner.</li>
+        <li>Never show your stream key to anyone. If you do, reset it in YouTube Studio.</li>
+      </ul></div>
+    <footer><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></footer>
+  </main>
+  <script src="/visit.js?v=2" defer></script>
+</body>
+</html>

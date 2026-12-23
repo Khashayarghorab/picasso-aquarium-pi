@@ -148,3 +148,9 @@ a.wish-card:hover .wish-give{opacity:1;text-decoration:underline}
 .facts span{display:block;font-size:13px;color:#a6cbc6;line-height:1.45}
 @media(max-width:820px){.about.meet{grid-template-columns:1fr;gap:24px}.meet-photo{max-width:420px}}
 @media(max-width:520px){.facts{grid-template-columns:1fr}}
+
+/* links to the other pages, in the footer */
+footer{flex-wrap:wrap}
+footer .more-pages{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
+footer .more-pages a{padding:6px 0;color:#d5e9e1;text-decoration:none}footer .more-pages a:hover{color:#fff;text-decoration:underline}
+@media (max-width:680px){.top-nav a[href="/gallery"],.top-nav a[href="/about"]{display:none}}

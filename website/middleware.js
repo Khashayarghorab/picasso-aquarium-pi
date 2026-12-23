@@ -13,7 +13,7 @@
 
 import chatApi, { videoLines, videoStatus, videoReport } from './chat-api.js';
 
-export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks', '/api/video-lines', '/api/visits'] };
+export const config = { matcher: ['/api/kofi', '/api/totals', '/api/chat', '/api/presence', '/api/focus', '/api/snack', '/api/thanks', '/api/video-lines', '/api/visits', '/api/tank'] };
 
 // Keep ids the same as in wishlist.js. Words help match a Ko-fi message to a wish.
 const WISHES = {
@@ -316,6 +316,42 @@ async function visitsApi(request) {
   } catch { return json({ ready: false }, 503); }
 }
 
+// Where Picasso spends his time, for /tank. The Pi sends counts for a 16 x 12 grid every 10 minutes.
+// The first Pi to send makes the secret: only a one-way code of it is kept, and later messages must match.
+// If that Pi is silent for 30 days, a new one can take its place.
+const CELLS = 192;
+async function tankApi(request) {
+  const run = store();
+  if (!run) return json({ ready: false }, 503);
+  const day = picassoDay();
+  const parse = (x) => { try { return JSON.parse(x) || {}; } catch { return {}; } };
+  const clean = (o) => ({ cells: Array.from({ length: CELLS }, (_, i) => Number(o?.cells?.[i]) || 0), checks: Number(o?.checks) || 0 });
+  try {
+    if (request.method === 'GET') {
+      const [res] = await run([['GET', 'tank:map']]), saved = parse(res?.result);
+      return json({ ready: true, today: clean(saved.day === day ? saved.today : null), all: clean(saved.all) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+    }
+    if (request.method !== 'POST') return json({ error: 'method' }, 405);
+    const raw = await request.text();
+    if (raw.length > 4000) return json({ error: 'too_large' }, 413);
+    const d = parse(raw), whole = (n) => Number.isInteger(n) && n >= 0 && n <= 50000;
+    if (typeof d.key !== 'string' || d.key.length < 32 || d.key.length > 100 || !whole(d.checks) || d.checks < 1
+      || !Array.isArray(d.cells) || d.cells.length !== CELLS || !d.cells.every(whole)
+      || d.cells.reduce((a, b) => a + b, 0) > d.checks) return json({ error: 'bad_request' }, 400);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('picasso-pi:' + d.key));
+    const code = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const [, owner, res] = await run([['SET', 'tank:owner', code, 'NX', 'EX', 2592000], ['GET', 'tank:owner'], ['GET', 'tank:map']]);
+    if (owner?.result !== code) return json({ error: 'unauthorized' }, 401);
+    const saved = parse(res?.result);
+    const add = (o) => { const c = clean(o); return { cells: c.cells.map((n, i) => n + d.cells[i]), checks: c.checks + d.checks }; };
+    await run([
+      ['SET', 'tank:map', JSON.stringify({ day, today: add(saved.day === day ? saved.today : null), all: add(saved.all) })],
+      ['EXPIRE', 'tank:owner', 2592000]
+    ]);
+    return json({ ok: true });
+  } catch { return json({ ready: false }, 503); }
+}
+
 export default async function middleware(request) {
   const path = new URL(request.url).pathname;
   if (path === '/api/totals' && request.method === 'GET') return totals();
@@ -323,6 +359,7 @@ export default async function middleware(request) {
   if (path === '/api/chat') return chatApi.fetch(request);
   if (path === '/api/presence' && request.method === 'POST') return presence(request);
   if (path === '/api/presence' && request.method === 'GET') return presenceCount();
+  if (path === '/api/tank') return tankApi(request);
   if (path === '/api/visits') return visitsApi(request);
   if (path === '/api/focus') return focusApi(request);
   if (path === '/api/snack') return snackApi(request);
