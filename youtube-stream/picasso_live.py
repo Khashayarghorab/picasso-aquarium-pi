@@ -178,9 +178,12 @@ class Bag:
 class FishFinder:
     """Finds Picasso in the tiny YUV picture (Y is 240x320, U and V are 120x160).
 
-    Two ways, so it still works when he looks almost black in a dark corner:
+    Three ways, so it still works when he looks almost black in a dark corner:
       1. Colour: his strong blue / violet body and red / pink fins.
-      2. Movement: the finder slowly learns what the empty tank looks like.
+      2. Shape: a BIG dark shape that the learned tank does not have. In front of
+         the light, or in a dark corner, he has no colour at all. The snail is too
+         small for this, and leaves are too thin.
+      3. Movement: the finder slowly learns what the empty tank looks like.
          Something dark or bright that MOVES away from that picture is
          probably Picasso. Stones and gravel are dark too, but they don't move.
     A few checks in a row are needed before we say "found". After that he
@@ -198,6 +201,8 @@ class FishFinder:
     NEAR = 260          # movement only counts this close (video px) to where he was last seen
     IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.18'))  # water surface and light bar: ignore for movement
     MIN_Y = 16          # colour: ignore very dark pixels (dark pebbles, shadows)
+    SHAPE = .35         # shape: how much darker than the learned tank
+    MIN_SHAPE = 80      # shape: dark pixels needed in an 11x11 box (121)
     MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
     MIN_MOVING = 14     # movement: moving pixels needed in a 7x7 box
     DARK_LEVEL = 28     # average brightness below this = lights off
@@ -210,6 +215,7 @@ class FishFinder:
         self.dark = False
         self.bg = None
         self.tank_u = self.tank_v = None    # the learned colours of the tank without Picasso
+        self.tank_y = None                  # its learned brightness
         self.last_mask = None
         self.last_seen = None
         self.last_colour = -1e9
@@ -260,7 +266,20 @@ class FishFinder:
             self.tank_u += rate * (u - self.tank_u)
             self.tank_v += rate * (v - self.tank_v)
 
-        # 2. movement against the learned empty tank
+        # 2. a big new dark shape
+        if self.tank_y is None or self.tank_y.shape != yf.shape:
+            self.tank_y = yf.copy()
+        want = self.tank_y * ((np.median(yf) + 3) / (np.median(self.tank_y) + 3))
+        darker = (want - yf) / (want + 6)
+        shape = (darker > self.SHAPE) & (want > 10)
+        shape[: int(h * .05)] = False
+        if (np.abs(darker) > self.SHAPE).mean() > .3:       # the light changed: learn the tank again
+            self.tank_y = yf.copy()
+            shape[:] = False
+        elif not self.dark:
+            self.tank_y += np.where(shape, 1 / 28800, 1 / 2400).astype(np.float32) * (yf - self.tank_y)
+
+        # 3. movement against the learned empty tank
         if self.bg is None or self.bg.shape != yf.shape:
             self.bg = yf.copy()
         diff = np.abs(yf - self.bg)
@@ -280,6 +299,10 @@ class FishFinder:
                 n, cy, cx = self._densest(colour)
                 if n >= self.MIN_PIXELS:
                     found, spot, how = True, self._centre(colour, cy, cx), 'colour'
+            if not found and shape.mean() < .1:
+                n, cy, cx = self._densest(shape, 11)
+                if n >= self.MIN_SHAPE:
+                    found, spot, how = True, self._centre(shape, cy, cx), 'shape'
             # Movement is only a helper: it keeps following him into dark spots,
             # close to where colour last saw him. It never "finds" him far away,
             # so swaying plants or old shadows can't pull the bubble around.
