@@ -202,7 +202,7 @@ class FishFinder:
     IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.18'))  # water surface and light bar: ignore for movement
     MIN_Y = 16          # colour: ignore very dark pixels (dark pebbles, shadows)
     SHAPE = .35         # shape: how much darker than the learned tank
-    MIN_SHAPE = 80      # shape: dark pixels needed in an 11x11 box (121)
+    MIN_SHAPE = 50      # shape: dark pixels needed in an 11x11 box (121)
     MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
     MIN_MOVING = 14     # movement: moving pixels needed in a 7x7 box
     DARK_LEVEL = 28     # average brightness below this = lights off
