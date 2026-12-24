@@ -629,7 +629,8 @@ class SnailFinder:
     """Finds the snail and follows its path.
 
     It slowly learns what the tank looks like. The snail is then ONE small new
-    dark spot, with nothing else new around it (Picasso is much bigger). A leaf
+    spot: dark when we see its shell, or light when it sits on the FRONT glass and
+    we see its foot from below, with the dark ground behind it. It has nothing else new around it (Picasso is much bigger). A leaf
     can look like that too, but a leaf does not travel. So a spot only counts as
     the snail when it has crawled a little, or when it sits on plain, smooth glass.
     When the snail rests, it slowly becomes part of the learned tank. That is fine:
@@ -638,6 +639,8 @@ class SnailFinder:
     EVERY = 20
     DARKER = float(os.environ.get('SNAIL_DARKER', '0.24'))   # how much darker than the learned tank
     AREA = (55, 330)    # size of the snail in pixels
+    AREA_FRONT = (110, 441)     # on the front glass it is closer to the camera: bigger
+    LIGHTER = .45       # how much lighter than the learned tank its foot is
     AROUND = 90         # more new pixels than this around it: not the snail
     REACH = 40          # how far (pixels) it can crawl between two looks
     TRAVEL = 16         # how far a spot must crawl before we believe it is the snail
@@ -696,12 +699,27 @@ class SnailFinder:
 
     def new_spots(self, g, fish):
         """Small new dark spots that stand alone -> [(x, y), ...], best first."""
-        want = self.tank * ((np.median(g) + 5) / (np.median(self.tank) + 5))
+        soft = lambda a: (lambda t: t[0] / t[1])(self._box(self._sums(a), 5))      # a little blur: hides the rough gravel
+        g, tank = soft(g), soft(self.tank)
+        want = tank * ((np.median(g) + 5) / (np.median(tank) + 5))
         change = (want - g) / (want + 12)
+        any_new = self._sums((np.abs(change) > self.DARKER).astype(np.int32))
+        wide = self._box(any_new, 71)[0]
+        ii = self._sums(g)
+        (mid, mid_n), (out, out_n), (inn, inn_n) = self._box(ii, 11), self._box(ii, 51), self._box(ii, 31)
+        beside = (out - inn) / (out_n - inn_n)              # how bright it is around the spot now
+        now = (mid / mid_n + 4) / (beside + 4)
+        # It must also stand out NOW. When a resting snail leaves, its old place looks new too, but plain.
         dark = (change > self.DARKER) & (want > 18)
-        any_new = np.abs(change) > self.DARKER
-        core, wide = self._box(self._sums(dark.astype(np.int32)), 21)[0], self._box(self._sums(any_new.astype(np.int32)), 71)[0]
-        score = np.where((core >= self.AREA[0]) & (core <= self.AREA[1]) & (wide - core <= self.AROUND), core, 0).astype(np.float64)
+        light = change < -self.LIGHTER
+        score = np.zeros(g.shape)
+        for spot, (least, most), out_now in ((dark, self.AREA, now < .95), (light, self.AREA_FRONT, now > 1.35)):
+            core = self._box(self._sums(spot.astype(np.int32)), 21)[0]
+            ok = (core >= least) & (core <= most) & (wide - core <= self.AROUND) & out_now
+            if spot is light:
+                ok[: int(g.shape[0] * .25)] = False         # sparkles near the water surface
+            score = np.maximum(score, np.where(ok, core, 0))
+        spot = dark | light
         self._block(score, fish)
         spots = []
         while len(spots) < 4:
@@ -709,7 +727,7 @@ class SnailFinder:
             if score[y, x] <= 0:
                 break
             y0, x0 = max(0, y - 12), max(0, x - 12)
-            ys, xs = np.nonzero(dark[y0:y + 13, x0:x + 13])
+            ys, xs = np.nonzero(spot[y0:y + 13, x0:x + 13])
             spots.append((int(round(xs.mean())) + x0, int(round(ys.mean())) + y0))
             score[max(0, y - 25):y + 26, max(0, x - 25):x + 26] = 0
         return spots
