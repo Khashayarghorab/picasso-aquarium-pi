@@ -379,6 +379,8 @@ async function tankApi(request) {
     const today = add(saved.day === day ? saved.today : null);
     if (saved.day !== day) {            // the first counts of a new day: keep yesterday, and forget what is older than a year
       if (saved.day && saved.today) more.push(['HSET', FISH, saved.day, JSON.stringify(clean(saved.today))]);
+      const before = recent.filter((p) => dayOf(p) === saved.day);
+      if (before.length > 1) more.push(['HSETNX', TRIPS, saved.day, String(crawled(before))]);
       const [had] = await run([['HKEYS', FISH]]), old = Array.isArray(had?.result) ? had.result.sort().slice(0, 1 - KEEP) : [];
       if (old.length) more.push(['HDEL', FISH, ...old]);
     }
