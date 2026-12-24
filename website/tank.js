@@ -36,6 +36,37 @@
     }
     ctx.putImageData(out, 0, 0);
   }
+  // ---- The small story of the day: made from the counts, no AI.
+  const TANK_CM = 40;                                   // how wide the tank is in the picture, in centimetres
+  const localDay = (t) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+  const ofToday = (l) => (l || []).filter((p) => localDay(p[0]) === data.day);
+  const length = (px) => { const cm = px * TANK_CM / 640; return cm < 95 ? `about ${Math.max(5, Math.round(cm / 5) * 5)} centimetres` : `about ${(cm / 100).toFixed(1).replace('.0', '')} ${Math.round(cm / 10) === 10 ? 'metre' : 'metres'}`; };
+  // The same distance as the server counts: only parts where the snail was really seen.
+  const crawled = (l) => l.slice(1).reduce((sum, p, i) => { const q = l[i], far = Math.hypot(p[1] - q[1], p[2] - q[2]); return sum + (p[0] - q[0] > 600 && far > 35 ? 0 : far); }, 0);
+  const NICE = ['the top left', 'the top, in the middle', 'the top right', 'the small plants', 'the open water', 'the big plant', 'the right side', 'the left corner', 'the driftwood', 'the gravel', 'the cave'];
+  const SNAIL_AT = ['at the top left', 'at the top, in the middle', 'at the top right', 'by the small plants', 'in the middle of the glass', 'by the big plant', 'on the right side', 'in the left corner', 'by the driftwood', 'near the gravel', 'by the cave'];
+  const zoneOf = (p) => { const c = Math.min(15, p[1] / 40 | 0), r = Math.min(11, p[2] / 40 | 0); return ZONES.findIndex((z) => c >= z[2] && c < z[3] && r >= z[4] && r < z[5]); };
+  function fishStory(rows, total, checks) {
+    const day = when !== 'today' ? '' : past || data.day, turn = day ? Number(day.slice(-2)) % 3 : 0;
+    const first = when !== 'today' ? 'Since we started' : past ? 'On ' + dayName(past).replace('Yesterday, ', '') : 'Today';
+    const [a, b] = rows, rare = rows[rows.length - 1], seen = Math.round(Math.min(1, total / checks) * 100);
+    if (checks < 150) return past || !day ? `${first}, Picasso was seen only a few times, mostly ${ZONES[a.i][1]}.` : `${first}, Picasso started ${ZONES[a.i][1]}. The day is still young.`;
+    let s = `${first}, Picasso ` + (a.share > .4 ? `spent most of his time ${ZONES[a.i][1]}.`
+      : b.share > a.share * .8 ? `could not choose between ${NICE[a.i]} and ${NICE[b.i]}.`
+      : [`loved ${NICE[a.i]}.`, `was most often ${ZONES[a.i][1]}.`, `had one favourite place: ${NICE[a.i]}.`][turn]);
+    if (a.share > .4 || b.share <= a.share * .8) { if (b.share > .1) s += ` ${['He also liked', 'His second choice was', 'He also visited'][turn]} ${NICE[b.i]}.`; }
+    if (rare.share < .02) s += ` He almost never went to ${NICE[rare.i]}.`;
+    return s + ` The camera found him ${seen}% of the time.`;
+  }
+  function snailStory(list, day) {
+    if (!list || list.length < 2) return past ? '' : 'The snail is resting or hiding.';
+    const px = crawled(list), from = zoneOf(list[0]), to = zoneOf(list[list.length - 1]), others = Object.entries(data.trips || {}).filter(([d]) => d !== day).map(([, v]) => v);
+    let s = `The snail crawled ${length(px)}`;
+    s += from === to ? `, and came back to where it started, ${SNAIL_AT[to]}.` : `. It started ${SNAIL_AT[from]} and ${past ? 'stopped' : 'is now'} ${SNAIL_AT[to]}.`;
+    if (!past && Date.now() / 1000 - list[list.length - 1][0] > 3600) s = s.replace('is now', 'was last seen');
+    if (others.length && px > Math.max(...others)) s += ' That is its longest trip so far!';
+    return s;
+  }
   function draw() {
     tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.when === when)));
     const d = (data && data[when]) || {}, cells = d.cells || [], total = cells.reduce((a, b) => a + b, 0);
@@ -47,8 +78,9 @@
     if (total) rows.sort((a, b) => b.n - a.n);
     const pct = (s) => s && s < .01 ? 'under 1%' : Math.round(s * 100) + '%';
     if (data) { $('fish-days').classList.toggle('off', when !== 'today'); $('fish-days').nextElementSibling.classList.toggle('off', when !== 'today'); }
+    if (data) $('snail-story').textContent = when === 'today' && !d.failed ? snailStory(past ? (loaded[past] || {}).snail : ofToday(data.snail), past || data.day) : '';
     if (data) $('say').textContent = total
-      ? `${when !== 'today' ? 'Since we started' : past ? 'On ' + dayName(past).replace('Yesterday, ', '') : 'Today'}, he was most often ${ZONES[rows[0].i][1]}. The camera found him ${pct(Math.min(1, total / d.checks))} of the time.`
+      ? fishStory(rows, total, d.checks)
       : d.failed ? 'This day did not load. Please try again.' : when === 'today' && past ? 'Nobody saw him on this day.' : when === 'today' ? 'No sightings yet today. The map fills in while his light is on, from 7 am to 10 pm in Calgary.' : 'The map is new. It fills in while his light is on, from 7 am to 10 pm in Calgary.';
     const most = rows[0].share || 1;
     $('zones').replaceChildren(...rows.map((z) => {
@@ -73,7 +105,7 @@
     const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });
     const [, x, y] = last, hidden = (a, b) => b[0] - a[0] > 600 && Math.hypot(b[1] - a[1], b[2] - a[2]) > 35;
     const where = `${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}`;
-    $('snail-say').textContent = past ? `This day it stopped ${where}.` : `Last seen ${ago}, ${where}.`;
+    $('snail-say').textContent = past ? `This day it stopped ${where}. It crawled ${length(crawled(list))}.` : `Last seen ${ago}, ${where}.${list.length > 1 ? ` It crawled ${length(crawled(list))}.` : ''}`;
     $('trail').innerHTML = list.slice(1).map((p, i) => `<line x1="${list[i][1]}" y1="${list[i][2]}" x2="${p[1]}" y2="${p[2]}"${hidden(list[i], p) ? ' class="gap"' : ''} opacity="${(.3 + .7 * (i + 1) / (list.length - 1)).toFixed(2)}"/>`).join('')
       + (list.length > 1 ? `<circle class="start" cx="${list[0][1]}" cy="${list[0][2]}" r="6"/>` : '');
     const me = $('snail-me'), put = (px, py) => me.setAttribute('transform', `translate(${px} ${py})`);

@@ -330,8 +330,10 @@ async function tankApi(request) {
   const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
   const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
   // Every day is kept by itself, for about one year. Snail: '2026-12-23' -> [[seconds, x, y], ...]. Picasso: '2026-12-23' -> { cells, checks }.
-  const DAYS = 'tank:snaildays', FISH = 'tank:fishdays', KEEP = 366, calgary = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const DAYS = 'tank:snaildays', FISH = 'tank:fishdays', TRIPS = 'tank:trips', KEEP = 366, calgary = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit' });
   const dayOf = (p) => calgary.format(new Date(p[0] * 1000));
+  // Only the parts where it was really seen: a jump after a long time is not counted.
+  const crawled = (l) => Math.round(l.slice(1).reduce((sum, p, i) => { const q = l[i], far = Math.hypot(p[1] - q[1], p[2] - q[2]); return sum + (p[0] - q[0] > 600 && far > 35 ? 0 : far); }, 0));
   const points = (x) => { const l = parse(x); return Array.isArray(l) ? l.filter(point) : []; };
   try {
     if (request.method === 'GET') {
@@ -341,9 +343,11 @@ async function tankApi(request) {
         const [res, fish] = await run([['HGET', DAYS, one], ['HGET', FISH, one]]);
         return json({ ready: true, day: one, snail: points(res?.result), fish: clean(parse(fish?.result)) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
       }
-      const [res, names, fish] = await run([['GET', 'tank:map2'], ['HKEYS', DAYS], ['HKEYS', FISH]]), saved = parse(res?.result);
+      const [res, names, fish, far] = await run([['GET', 'tank:map2'], ['HKEYS', DAYS], ['HKEYS', FISH], ['HGETALL', TRIPS]]), saved = parse(res?.result);
+      const flat = Array.isArray(far?.result) ? far.result : [], trips = {};     // how far the snail crawled each day, in pixels
+      for (let i = 0; i + 1 < flat.length; i += 2) if (Number(flat[i + 1]) > 0) trips[flat[i]] = Number(flat[i + 1]);
       const sorted = (r) => (Array.isArray(r?.result) ? r.result : []).sort();
-      return json({ ready: true, day, days: sorted(names), fishDays: sorted(fish), today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+      return json({ ready: true, day, days: sorted(names), fishDays: sorted(fish), today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail), trips }, 200, { 'Cache-Control': 'public, s-maxage=60' });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const raw = await request.text();
@@ -366,10 +370,11 @@ async function tankApi(request) {
       const had = await run([...touched.map((x) => ['HGET', DAYS, x]), ['HKEYS', DAYS]]);
       touched.forEach((x, i) => {
         const byTime = new Map([...points(had[i]?.result), ...recent, ...snail].filter((p) => dayOf(p) === x).map((p) => [p[0], p]));
-        more.push(['HSET', DAYS, x, JSON.stringify([...byTime.values()].sort((a, b) => a[0] - b[0]).slice(-1500))]);
+        const all = [...byTime.values()].sort((a, b) => a[0] - b[0]).slice(-1500);
+        more.push(['HSET', DAYS, x, JSON.stringify(all)], ['HSET', TRIPS, x, String(crawled(all))]);
       });
       const names = had[touched.length]?.result, old = Array.isArray(names) ? names.sort().slice(0, -KEEP) : [];
-      if (old.length) more.push(['HDEL', DAYS, ...old]);
+      if (old.length) more.push(['HDEL', DAYS, ...old], ['HDEL', TRIPS, ...old]);
     }
     const today = add(saved.day === day ? saved.today : null);
     if (saved.day !== day) {            // the first counts of a new day: keep yesterday, and forget what is older than a year
