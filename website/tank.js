@@ -5,7 +5,7 @@
   // Parts of the tank, as the live camera sees it: name, how to say it, first column, end column, first row, end row.
   const ZONES = [
     ['Top left', 'near the top, on the left', 0, 6, 0, 3], ['Top middle', 'near the top, in the middle', 6, 11, 0, 3], ['Top right', 'near the top, on the right', 11, 16, 0, 3],
-    ['Small plants', 'by the small plants', 0, 6, 3, 7], ['Open water', 'in the open water', 6, 8, 3, 7], ['Big plant', 'in the big plant', 8, 13, 3, 7], ['Right side', 'on the right side', 13, 16, 3, 7],
+    ['Small plants', 'by the small plants', 0, 6, 3, 7], ['Between the plants', 'between the plants', 6, 8, 3, 7], ['Big plant', 'in the big plant', 8, 13, 3, 7], ['Right side', 'on the right side', 13, 16, 3, 7],
     ['Left corner', 'in the left corner', 0, 3, 7, 12], ['Driftwood', 'by the driftwood', 3, 7, 7, 12], ['Gravel', 'over the gravel', 7, 11, 7, 12], ['Cave', 'by the cave', 11, 16, 7, 12]];
   // Colours of the glow, taken from Picasso: blue scales to red fins.
   const RAMP = [[43, 63, 196], [122, 63, 224], [232, 65, 92], [255, 179, 92]];
@@ -43,19 +43,20 @@
   const length = (px) => { const cm = px * TANK_CM / 640; return cm < 95 ? `about ${Math.max(5, Math.round(cm / 5) * 5)} centimetres` : `about ${(cm / 100).toFixed(1).replace('.0', '')} ${Math.round(cm / 10) === 10 ? 'metre' : 'metres'}`; };
   // The same distance as the server counts: only parts where the snail was really seen.
   const crawled = (l) => l.slice(1).reduce((sum, p, i) => { const q = l[i], far = Math.hypot(p[1] - q[1], p[2] - q[2]); return sum + (p[0] - q[0] > 600 && far > 35 ? 0 : far); }, 0);
-  const NICE = ['the top left', 'the top, in the middle', 'the top right', 'the small plants', 'the open water', 'the big plant', 'the right side', 'the left corner', 'the driftwood', 'the gravel', 'the cave'];
+  const NICE = ['the top left', 'the top, in the middle', 'the top right', 'the small plants', 'the space between the plants', 'the big plant', 'the right side', 'the left corner', 'the driftwood', 'the gravel', 'the cave'];
   const SNAIL_AT = ['at the top left', 'at the top, in the middle', 'at the top right', 'by the small plants', 'in the middle of the glass', 'by the big plant', 'on the right side', 'in the left corner', 'by the driftwood', 'near the gravel', 'by the cave'];
   const zoneOf = (p) => { const c = Math.min(15, p[1] / 40 | 0), r = Math.min(11, p[2] / 40 | 0); return ZONES.findIndex((z) => c >= z[2] && c < z[3] && r >= z[4] && r < z[5]); };
   function fishStory(rows, total, checks) {
     const day = when !== 'today' ? '' : past || data.day, turn = day ? Number(day.slice(-2)) % 3 : 0;
     const first = when !== 'today' ? 'Since we started' : past ? 'On ' + dayName(past).replace('Yesterday, ', '') : 'Today';
-    const [a, b] = rows, rare = rows[rows.length - 1], seen = Math.round(Math.min(1, total / checks) * 100);
+    const [a, b] = rows, rare = rows.filter((z) => ![4, 0, 1, 2].includes(z.i)).pop(),     // only real places: he just swims through the others
+      seen = Math.round(Math.min(1, total / checks) * 100);
     if (checks < 150) return past || !day ? `${first}, Picasso was seen only a few times, mostly ${ZONES[a.i][1]}.` : `${first}, Picasso started ${ZONES[a.i][1]}. The day is still young.`;
     let s = `${first}, Picasso ` + (a.share > .4 ? `spent most of his time ${ZONES[a.i][1]}.`
       : b.share > a.share * .8 ? `could not choose between ${NICE[a.i]} and ${NICE[b.i]}.`
       : [`loved ${NICE[a.i]}.`, `was most often ${ZONES[a.i][1]}.`, `had one favourite place: ${NICE[a.i]}.`][turn]);
     if (a.share > .4 || b.share <= a.share * .8) { if (b.share > .1) s += ` ${['He also liked', 'His second choice was', 'He also visited'][turn]} ${NICE[b.i]}.`; }
-    if (rare.share < .02) s += ` He almost never went to ${NICE[rare.i]}.`;
+    if (rare.share < .03 && rare !== b) s += ` He did not visit ${NICE[rare.i]} much.`;
     return s + ` The camera found him ${seen}% of the time.`;
   }
   function snailStory(list, day) {
