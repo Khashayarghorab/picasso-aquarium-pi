@@ -907,6 +907,36 @@ def split_yuv420(buf, stride):
     return Y, U, V
 
 
+class Watchdog(threading.Thread):
+    """If the internet drops quietly, ffmpeg can freeze without closing, and then everything waits forever.
+    So: no video sent for FREEZE seconds (or the main loop is stuck) = stop hard, and systemd starts us again."""
+    FREEZE = float(os.environ.get('FREEZE_SECONDS', '45'))
+
+    def __init__(self, ff):
+        super().__init__(daemon=True)
+        self.ff = ff
+        self.video = self.loop = time.monotonic()
+
+    def quit(self, why):
+        log('RESTART:', why)
+        try:
+            self.ff.kill()
+        finally:
+            os._exit(RESTART)       # not sys.exit: that would wait for the frozen parts
+
+    def run(self):
+        while True:
+            time.sleep(2)
+            now = time.monotonic()
+            if now - self.video > self.FREEZE:
+                self.quit('no video was sent for %d seconds' % (now - self.video))
+            if now - self.loop > self.FREEZE:
+                self.quit('the camera gave no picture for %d seconds' % (now - self.loop))
+
+
+RESTART = 3     # exit code: it was working and then stopped (stream_youtube.sh reads this)
+
+
 def main():
     key = os.environ.get('YOUTUBE_KEY', '').strip()
     if not key:
@@ -948,8 +978,16 @@ def main():
         '-f', 'flv', 'rtmp://a.rtmp.youtube.com/live2/' + key,
     ], stdin=subprocess.PIPE)
 
+    dog = Watchdog(ff)
+
+    class Output(FileOutput):
+        def outputframe(self, *a, **k):
+            super().outputframe(*a, **k)
+            dog.video = time.monotonic()        # this frame was taken by ffmpeg
+
     encoder = H264Encoder(bitrate=bitrate, repeat=True, iperiod=60)
-    picam2.start_recording(encoder, FileOutput(ff.stdin))
+    dog.start()
+    picam2.start_recording(encoder, Output(ff.stdin))
     log('streaming to YouTube with the talking bubble')
 
     try:
@@ -963,6 +1001,7 @@ def main():
     try:
         while ff.poll() is None:
             t = time.time()
+            dog.loop = time.monotonic()
             try:
                 buf = picam2.capture_buffer('lores')
                 finder.update(*split_yuv420(buf, stride))
@@ -988,13 +1027,12 @@ def main():
                 except Exception as e:
                     log('could not save test picture:', e)
             time.sleep(max(0.0, 0.25 - (time.time() - t)))   # about 4 checks a second
-        log('ffmpeg stopped (code %s)' % ff.returncode)
+        dog.quit('ffmpeg stopped (code %s)' % ff.returncode)     # systemd starts us again
     finally:
         try:
             picam2.stop_recording()
         except Exception:
             pass
-    sys.exit(1)     # systemd starts us again
 
 
 def preview(src, dst, text):

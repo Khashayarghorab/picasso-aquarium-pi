@@ -8,7 +8,7 @@ If yours is different, change those two things in both `.service` files.
 2. The first time, YouTube asks you to wait up to 24 hours.
 3. Go to the **Stream** tab:
    - Copy the **Stream key**.
-   - Turn on **Auto-start** and **Auto-stop**.
+   - Turn **on** Auto-start. Turn **off** Auto-stop: with it on, YouTube ends the whole live after a short internet drop.
    - Set **Latency** to **Low latency**.
    - Set **Visibility** to **Public**. (A private stream will not play on your site.)
 4. Find your **Channel ID**: YouTube Studio → Settings → Channel → Advanced settings. It starts with `UC`.
@@ -70,6 +70,7 @@ When the stream is live and Public, the player shows it by itself.
 ## If something goes wrong
 - **"Camera in use" or no video:** another program uses the camera. Run `pkill -f aquarium_pro.py`, then restart the stream.
 - **Stream stops and starts:** your upload speed may be too low. In `stream_youtube.sh`, change `--bitrate 3000000` to `1500000`.
+- **The Pi works but YouTube is not live:** YouTube ended the live. Open YouTube Studio > Create > Go live, and check that Auto-stop is off.
 - **Image is upside down:** add `--hflip --vflip` after `rpicam-vid` in `stream_youtube.sh`.
 - **The video on your site says "unavailable":** check that the stream is Public and live in YouTube Studio.
 

@@ -15,8 +15,9 @@ BITRATE="${BITRATE:-4500000}"
 if [ "${TALKING:-1}" != "0" ] && python3 -c "import picamera2" 2>/dev/null; then
   start=$(date +%s)
   python3 "$(dirname "$0")/picasso_live.py"
-  # It ran a while and then stopped (for example the internet dropped): let systemd restart it.
-  if [ $(( $(date +%s) - start )) -gt 60 ]; then exit 1; fi
+  code=$?
+  # The internet dropped (code 3), or it ran a while and then stopped: let systemd restart it.
+  if [ "$code" = 3 ] || [ $(( $(date +%s) - start )) -gt 60 ]; then exit 1; fi
   # It failed right away: stream without the bubble this time, so Picasso stays live.
   echo "Talking version failed to start; streaming without the bubble." >&2
   sleep 3
