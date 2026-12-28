@@ -477,10 +477,13 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   scene.updateMatrixWorld(true);
   const solids = []; scene.traverse((m) => { if (m.userData.place) solids.push(m); });
   const find = finder(solids), snail = snailBody(), line = new THREE.Group(); snail.visible = false; scene.add(snail, line);
-  let path = [], at = 1, playing = 0, place = '', fresh = true;
+  const PACE = 5;                                    // centimetres a second when its path plays
+  let path = [], sum = [0], at = 1, playing = 0, place = '', fresh = true;
   const ball = new THREE.SphereGeometry(.15, 10, 8), glow = new THREE.MeshBasicMaterial();
   function setPath(list) {
-    path = list && list.length ? realPath(list, find) : []; line.clear(); snail.visible = path.length > 0; at = 1; playing = 0; place = ''; fresh = true;
+    path = list && list.length ? realPath(list, find) : []; line.clear();
+    sum = [0]; path.forEach((q, i) => { if (i) sum.push(sum[i - 1] + Math.max(.02, q.p.distanceTo(path[i - 1].p)) * (q.place === 'gap' ? .5 : 1)); });      // where nobody saw it: twice as fast
+    snail.visible = path.length > 0; at = 1; playing = 0; place = ''; fresh = true;
     if (!path.length) return onPlace(null);
     const bead = new THREE.InstancedMesh(ball, glow, path.length), o = new THREE.Object3D(), col = new THREE.Color();
     path.forEach((q, i) => { o.position.copy(q.p).addScaledVector(q.n, .1); o.scale.setScalar(dotSize(q, i)); o.updateMatrix(); bead.setMatrixAt(i, o.matrix); bead.setColorAt(i, col.setHex(PLACES[q.place][1])); });
@@ -506,7 +509,8 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), pos = V(0, 0, 0), dir = V(0, 0, 0);
   const placeSnail = () => {
     if (!path.length) return;
-    const N = path.length - 1, f = at * N, i = Math.min(Math.max(0, N - 1), Math.floor(f)), A = path[i], B = path[Math.min(N, i + 1)], k = N ? f - i : 0, near = A.p.distanceTo(B.p) < 1.5, now = k < .5 ? A : B;
+    const N = path.length - 1, far = at * sum[N]; let lo = 0, hi = Math.max(0, N - 1); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (sum[m] <= far) lo = m; else hi = m - 1; }
+    const i = lo, f = i + (N ? (far - sum[i]) / (sum[i + 1] - sum[i]) : 0), A = path[i], B = path[Math.min(N, i + 1)], k = N ? f - i : 0, near = A.p.distanceTo(B.p) < 1.5, now = k < .5 ? A : B;
     if (near) snail.position.lerpVectors(A.p, B.p, k); else snail.position.copy(now.p);
     const n = near ? A.n.clone().lerp(B.n, k).normalize() : now.n.clone();
     dir.set(0, 0, 0); for (let j = Math.max(1, i - 2); j <= Math.min(N, i + 3); j++) if (path[j].place === now.place && path[j - 1].place === now.place) dir.add(path[j].p).sub(path[j - 1].p);
@@ -530,7 +534,8 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   requestAnimationFrame(loop);
   return {
     look, setPath, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
-    play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.min(26, 5 + path.length / 25); } },
+    play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.max(8, Math.min(180, sum.at(-1) / PACE)); } },
+    stop: () => { at = 1; playing = 0; place = ''; fresh = true; },
     zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
     test: (t, s) => { at = t; clock = s; fresh = true; },
   };

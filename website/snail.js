@@ -8,7 +8,9 @@
   const ago = (t) => { const min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60); return min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago'; };
   // ---- 3D: it loads only when somebody scrolls near it, and rests when it is out of sight.
   function say(place, time, moving) {
+    if (playing !== moving) btn.lastChild.textContent = moving ? 'Stop' : 'Play its path';
     playing = moving;
+    btn.classList.toggle('stop', moving);
     where.textContent = !place ? 'The snail is resting or hiding now.' : moving ? `At ${clock(time)}, it was ${place}.` : `Last seen ${place}, ${ago(time)}.`;
   }
   function show3d() {
@@ -20,7 +22,7 @@
   async function open3d() {
     const canvas = $('snail-3d');
     try {
-      const { start } = await import('/tank3d.js?v=4');
+      const { start } = await import('/tank3d.js?v=5');
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); $('snail-zoom').hidden = false; show3d();
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
     } catch { tank = null; canvas.remove(); flat = true; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }
@@ -51,13 +53,13 @@
     } catch {}
   }
   btn.addEventListener('click', () => {
+    if (tank) return playing ? tank.stop() : tank.play();
     if (playing) return;
-    if (tank) return tank.play();
     if (!flat) return;
     playing = true;
     // Move by distance, not by point: then a far point is reached in a straight, calm line and not in a jump.
     const sum = [0]; list.slice(1).forEach((p, j) => sum.push(sum[j] + Math.max(3, Math.hypot(p[1] - list[j][1], p[2] - list[j][2]))));
-    const lines = [...line.children], ms = calm ? 0 : Math.min(12000, 2500 + list.length * 100), begin = performance.now();
+    const lines = [...line.children], ms = calm ? 0 : Math.max(5000, Math.min(75000, sum[sum.length - 1] / .06)), begin = performance.now();
     (function step(t) {
       const f = ms ? Math.min(1, Math.max(0, t - begin) / ms) : 1, at = f * sum[sum.length - 1], next = sum.findIndex((v) => v > at), i = next < 0 ? list.length - 2 : next - 1, k = (at - sum[i]) / (sum[i + 1] - sum[i]), p = list[i], q = list[i + 1];
       put(p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k);
