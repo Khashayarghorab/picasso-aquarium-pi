@@ -316,7 +316,7 @@ export const THINGS = {
   fish: { name: 'Picasso', text: 'A betta fish, about 2 years old. He is shy, so he swims away from you.' },
   snail: { name: 'The snail', text: 'Picasso’s slow neighbour.' },
   small: { name: 'The small plants', text: 'They grow behind the grey stone.' },
-  stone: { name: 'The grey stone', text: 'It stands in the left corner, in front of the small plants.' },
+  stone: { name: 'The grey stone', text: 'It comes from Lake Louise.' },
   wood: { name: 'The driftwood', text: 'A piece of real wood, on the left side of the tank.' },
   pebbles: { name: 'The dark stones', text: 'Smooth stones, so they do not hurt his long fins.' },
   cones: { name: 'The little cones', text: 'Two small tree cones. They lie on the ground, like in nature.' },
