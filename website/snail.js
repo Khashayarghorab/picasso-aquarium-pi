@@ -1,14 +1,38 @@
-// "Follow the snail" on the first page: the path of the last 24 hours. Hidden when nobody saw the snail.
+// "Follow the snail" on the first page: the tank in 3D, with the path of the last 24 hours.
+// Browsers that cannot show 3D keep the flat picture.
 (() => {
-  const $ = (id) => document.getElementById(id), box = $('snail-box'), line = $('snail-line'), now = $('snail-now'), where = $('snail-where'), btn = $('snail-go');
+  const $ = (id) => document.getElementById(id), line = $('snail-line'), now = $('snail-now'), where = $('snail-where'), btn = $('snail-go');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let list = [], playing = false;
+  let list = [], playing = false, tank = null, flat = false, drawn = null, got = false;
+  $('snail-flat').classList.add('wait');
+  const ago = (t) => { const min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60); return min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago'; };
+  // ---- 3D: it loads only when somebody scrolls near it, and rests when it is out of sight.
+  function say(place, time, moving) {
+    playing = moving;
+    where.textContent = !place ? 'The snail is resting or hiding now.' : moving ? `At ${clock(time)}, it was ${place}.` : `Last seen ${place}, ${ago(time)}.`;
+  }
+  function show3d() {
+    btn.hidden = list.length < 3; btn.style.display = btn.hidden ? 'none' : '';
+    const now = JSON.stringify(list);
+    if (tank && got && !playing && now !== drawn) { drawn = now; tank.setPath(list); }
+    else if (tank && got && !playing && list.length) where.textContent = where.textContent.replace(/, [^,]*$/, `, ${ago(list[list.length - 1][0])}.`);
+  }
+  async function open3d() {
+    const canvas = $('snail-3d');
+    try {
+      const { start } = await import('/tank3d.js?v=4');
+      canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); $('snail-zoom').hidden = false; show3d();
+      document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
+    } catch { tank = null; canvas.remove(); flat = true; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }
+  }
+  let asked = false;
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked) { asked = true; open3d(); } if (tank) tank.awake(e.isIntersecting); }, { rootMargin: '200px' }).observe($('snail-map'));
+  // ---- the flat picture
   const put = (x, y) => now.setAttribute('transform', `translate(${x} ${y}) scale(1)`);
   const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });
   function rest() {
-    const [t, x, y] = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60);
-    const ago = min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago';
-    where.textContent = `It is ${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}. Seen ${ago}.`;
+    const [t, x, y] = list[list.length - 1];
+    where.textContent = `It is ${y < 160 ? 'near the top' : y < 300 ? 'in the middle' : 'near the bottom'}${x < 213 ? ', on the left' : x < 427 ? '' : ', on the right'}. Seen ${ago(t)}.`;
     put(x, y);
   }
   function draw() {
@@ -22,12 +46,14 @@
       const d = await (await fetch('/api/tank', { cache: 'no-cache' })).json(), day = Date.now() / 1000 - 86400;
       if (!d.ready || playing) return;
       list = (d.snail || []).filter((p) => p[0] > day);
-      box.hidden = !list.length;
-      if (list.length) draw();
+      got = true;
+      if (!flat) show3d(); else if (list.length) draw();
     } catch {}
   }
   btn.addEventListener('click', () => {
     if (playing) return;
+    if (tank) return tank.play();
+    if (!flat) return;
     playing = true;
     // Move by distance, not by point: then a far point is reached in a straight, calm line and not in a jump.
     const sum = [0]; list.slice(1).forEach((p, j) => sum.push(sum[j] + Math.max(3, Math.hypot(p[1] - list[j][1], p[2] - list[j][2]))));
