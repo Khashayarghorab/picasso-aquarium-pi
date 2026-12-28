@@ -292,13 +292,14 @@ function betta() {
       const s = p.getX(i) + .5, t = .5 - p.getY(i), a = a0 + (a1 - a0) * s, L = len(s) * (1 + .07 * Math.sin(s * 40));
       p.setXYZ(i, from[0] + (from[2] - from[0]) * s + Math.cos(a) * L * t, from[1] + (from[3] - from[1]) * s + Math.sin(a) * L * t - t * t * .5, 0); rest.push(s, t);
     }
-    const m = new THREE.Mesh(g, finMat); waves.push({ p, rest, ruffle, root, g }); fish.add(m);
+    const m = new THREE.Mesh(g, finMat); waves.push({ p, rest, ruffle, root, g, m }); fish.add(m);
   };
   fin([-2.3, .35, -2.3, -.35], 2.35, 3.95, (s) => 3.6 + Math.sin(s * Math.PI) * .7, 0, .55);
   fin([-.2, .72, -1.7, .5], 1.8, 2.5, (s) => 2.1 + s * .7, 1, .3);
   fin([.6, -.72, -2, -.4], -1.75, -2.75, (s) => 1.8 + s * 1.7, 2, .35);
   fin([1, -.65, .8, -.7], -1.75, -2.05, () => 2.4, 3, .12);
-  fish.userData.move = (t) => waves.forEach(({ p, rest, ruffle, root, g }) => {
+  fish.userData.move = (t, calm = 0) => waves.forEach(({ p, rest, ruffle, root, g, m }) => {      // calm: 1 = asleep, with folded fins
+    m.scale.y = 1 - .38 * calm; ruffle *= 1 - .85 * calm;
     for (let i = 0; i < p.count; i++) { const s = rest[i * 2], k = rest[i * 2 + 1]; p.setZ(i, k * ruffle * (Math.sin(t * 3.2 - k * 2.6 + root) * .8 + Math.sin(s * 26 + t * 1.7) * .45 * k)); }
     p.needsUpdate = true; g.computeVertexNormals();
   });
@@ -531,7 +532,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), .04).texture; scene.environmentIntensity = .32;
   const cam = new THREE.PerspectiveCamera(34, 1, 1, 400), ctl = new THREE.OrbitControls(cam, canvas);
   Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 14, maxDistance: 150, maxPolarAngle: Math.PI * .53, enablePan: false, enableZoom: false });
-  canvas.style.touchAction = 'pan-y';                // a finger that moves up or down still scrolls the page
+  canvas.style.touchAction = 'none';                 // a finger on the tank turns the tank, and never scrolls the page
   canvas.addEventListener('pointerdown', () => { ctl.enableZoom = true; }); canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ctl.enableZoom = false; });
   ctl.target.set(0, 11.5, 0);
 
@@ -655,8 +656,10 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
   let round = 0, speed = CALM, way = 1, scared = 0, wait = 0, fins = 0, yaw = null;
   const ahead = (far) => swim.getPointAt((((round + far / LONG) % 1) + 1) % 1, pos);
   // At night, when the light of the real tank is off (10 pm to 7 am in Calgary), he lies on his leaf bed. If somebody comes too close he swims off, and comes back later.
-  const eyes = new THREE.Raycaster(V(-14.9, 22.6, -4.2), V(0, -1, 0)); G.extras.updateMatrixWorld(true);
-  const BED = V(-14.9, (eyes.intersectObject(G.extras.children[2])[0]?.point.y ?? 20.8) + .42, -4.2), GATE = 1 / 8;      // GATE: where he leaves his round to go to bed
+  // The place on the leaf: a third of the way along its middle line, lying on his side, just above the raised edges, and turned the same way as the leaf.
+  const mat = G.extras.children[2]; G.extras.updateMatrixWorld(true);
+  const A = .25 * .33, mid = mat.localToWorld(V(0, 9.5 * Math.sin(A) / .25, 9.5 * (1 - Math.cos(A)) / .25)), head = V(0, -Math.cos(A), -Math.sin(A)).transformDirection(mat.matrixWorld), over = V(0, -Math.sin(A), Math.cos(A)).transformDirection(mat.matrixWorld);
+  const BED = mid.clone().addScaledVector(over, .7), LIE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(head, V(0, 0, 0).crossVectors(over, head), over)), GATE = 1 / 8;      // GATE: where he leaves his round to go to bed
   const toBed = new THREE.CatmullRomCurve3([swim.getPoint(GATE), V(-5.6, 20, 1), V(-8, 21.3, -3.4), BED]), gate = (() => { const p = swim.getPoint(GATE); let best = 0, d = 99; for (let k = 0; k < 400; k++) { const q = swim.getPointAt(k / 400).distanceTo(p); if (q < d) { d = q; best = k / 400; } } return best; })(), LINK = toBed.getLength();
   const calgary = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }), isNight = night || (() => { const h = Number(calgary.format(new Date())); return h >= 22 || h < 7; });
   let dark = isNight(), nap = dark ? 1 : 0, up = 0, look4 = 0, roll = nap;      // nap: 0 = on his round, 1 = in bed
@@ -679,9 +682,9 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
       if (!nap) speed = way * Math.abs(speed);
     } else { round = (((round + speed * dt / LONG) % 1) + 1) % 1; fish.position.copy(ahead(0)); swim.getTangentAt(round, dir).multiplyScalar(way); }
     const lie = sleepy && nap > .97 ? 1 : 0; asleep = lie === 1 && roll > .8; roll += (lie - roll) * (1 - Math.exp(-dt * (lie ? 1.2 : 9)));
-    fish.position.y += Math.sin(clock * .9) * (.25 * (1 - nap) + .04);
+    fish.position.y += Math.sin(clock * .9) * (.25 * (1 - nap) + .04) * (1 - roll);
     const want = Math.atan2(-dir.z, dir.x); if (yaw === null || !dt) yaw = want; else yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (1 - Math.exp(-dt * (scared ? 14 : 6)));
-    fish.rotation.set(roll * 1.12, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)) * (1 - roll), dir.y * .5 * (1 - roll)); fish.userData.move(fins);
+    fish.rotation.set(0, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)) * (1 - roll), dir.y * .5); if (roll > .001) fish.quaternion.slerp(LIE, Math.min(1, roll * 1.02)); fish.userData.move(fins, roll);
   };
   const placeSnail = () => {
     if (!path.length) return;
@@ -719,6 +722,6 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
     play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.max(8, Math.min(180, sum.at(-1) / PACE)); } },
     stop: () => { at = 1; playing = 0; place = ''; fresh = true; },
     zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
-    fish, test: (t, s) => { at = t; clock = s; round = (s / 46) % 1; fresh = true; },
+    fish, ctl, test: (t, s) => { at = t; clock = s; round = (s / 46) % 1; fresh = true; },
   };
 }
