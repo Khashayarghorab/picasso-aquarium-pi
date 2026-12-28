@@ -1,4 +1,4 @@
-// "Follow the snail" on the first page: the tank in 3D, with the path of the last 24 hours.
+// The digital twin on the first page: the tank in 3D, with the path of the snail (last 24 hours) or, after a click, the places where Picasso was.
 // Browsers that cannot show 3D keep the flat picture.
 (() => {
   const $ = (id) => document.getElementById(id), line = $('snail-line'), now = $('snail-now'), where = $('snail-where'), btn = $('snail-go');
@@ -7,6 +7,29 @@
   // Until the 3D is ready, index.html shows a still picture of the same 3D tank (at night, Picasso is in bed). The flat picture is only for browsers without 3D.
   const still3d = $('still3d');
   const ago = (t) => { const min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60); return min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago'; };
+  // ---- Picasso's spots: the same places and colours as on the Spots page (tank.js).
+  const ZONES = [['Top left', 0, 6, 0, 3], ['Top middle', 6, 11, 0, 3], ['Top right', 11, 16, 0, 3], ['Small plants', 0, 6, 3, 7], ['Between the plants', 6, 8, 3, 7], ['Big plant', 8, 13, 3, 7], ['Right side', 13, 16, 3, 7], ['Left corner', 0, 3, 7, 12], ['Driftwood', 3, 7, 7, 12], ['Gravel', 7, 11, 7, 12], ['Cave', 11, 16, 7, 12]];
+  let who = 'snail', cells = [], picked = -1;
+  function layers() { if (!tank) return; if (who === 'fish' && playing) tank.stop(); tank.showPath(who === 'snail'); tank.setGlow(who === 'fish' ? cells : [], picked < 0 ? undefined : ZONES[picked].slice(1)); }
+  function spots(d) {
+    const sum = (c) => (c || []).reduce((a, b) => a + b, 0), today = sum(d.today?.cells) >= 150;      // too few this morning? then all days together
+    cells = (today ? d.today.cells : d.all?.cells) || []; const all = sum(cells), box = $('twin-zones');
+    $('twin-note').textContent = !all ? 'The camera has not seen Picasso yet.' : (today ? 'The glow shows where the camera saw him today.' : 'The glow shows where the camera saw him, all days together.') + ' His top 3:';
+    const top = ZONES.map(([name, a, b, r, s], i) => [i, name, cells.reduce((n, v, k) => n + (k % 16 >= a && k % 16 < b && Math.floor(k / 16) >= r && Math.floor(k / 16) < s ? v : 0), 0) / (all || 1)]).filter((z) => z[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 3);
+    if (picked >= 0 && !top.some((z) => z[0] === picked)) picked = -1;
+    const old = document.activeElement?.dataset?.zone; box.textContent = '';
+    for (const [i, name, part] of top) {
+      const li = document.createElement('li'), b = document.createElement('button'), bar = document.createElement('i'), a = document.createElement('span'), p = document.createElement('b');
+      b.type = 'button'; b.dataset.zone = i; b.setAttribute('aria-pressed', String(i === picked)); a.textContent = name; p.textContent = part < .01 ? 'under 1%' : Math.round(part * 100) + '%'; bar.style.width = Math.max(2, part / top[0][2] * 100) + '%';
+      b.append(a, p, bar); b.addEventListener('click', () => { picked = picked === i ? -1 : i; box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.zone) === picked))); layers(); });
+      li.append(b); box.append(li); if (old === String(i)) b.focus();
+    }
+    layers();
+  }
+  document.querySelectorAll('[data-twin]').forEach((b) => b.addEventListener('click', () => {
+    who = b.dataset.twin; document.querySelectorAll('[data-twin]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('[data-twin-panel]').forEach((x) => { x.hidden = x.dataset.twinPanel !== who; }); layers();
+  }));
   // ---- 3D: it loads only when somebody scrolls near it, and rests when it is out of sight.
   function say(place, time, moving) {
     if (playing !== moving) btn.lastChild.textContent = moving ? 'Stop' : 'Play the snail’s path';
@@ -24,9 +47,9 @@
     const canvas = $('snail-3d');
     try {
       const get = () => import('/tank3d.js?v=23'), { start } = await get().catch(() => new Promise((r) => setTimeout(r, 1500)).then(get));      // a second try, if the internet was slow
-      canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); $('snail-zoom').hidden = false; show3d(); setTimeout(() => tank && tank.awake(seen), 1500);
+      canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); $('snail-zoom').hidden = false; show3d(); layers(); setTimeout(() => tank && tank.awake(seen), 1500);
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
-    } catch { tank = null; canvas.remove(); still3d.remove(); $('snail-flat').style.display = 'block'; flat = true; $('snail-title').textContent = 'Follow the snail'; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; if (list.length) draw(); }
+    } catch { tank = null; canvas.remove(); still3d.remove(); $('snail-flat').style.display = 'block'; flat = true; $('twin-who').hidden = true; document.querySelectorAll('[data-twin-panel]').forEach((x) => { x.hidden = x.dataset.twinPanel !== 'snail'; }); $('snail-title').textContent = 'Follow the snail'; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; if (list.length) draw(); }
   }
   let asked = false, seen = false;
   new IntersectionObserver((all) => { const e = all[all.length - 1]; if (e.isIntersecting && !asked) { asked = true; open3d(); } }, { rootMargin: '1500px' }).observe($('snail-map'));
@@ -51,7 +74,7 @@
       if (!d.ready || playing) return;
       list = (d.snail || []).filter((p) => p[0] > day);
       got = true;
-      if (!flat) show3d(); else if (list.length) draw();
+      if (!flat) { show3d(); spots(d); } else if (list.length) draw();
     } catch {}
   }
   btn.addEventListener('click', () => {
