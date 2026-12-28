@@ -8,10 +8,10 @@
   const ago = (t) => { const min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60); return min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago'; };
   // ---- 3D: it loads only when somebody scrolls near it, and rests when it is out of sight.
   function say(place, time, moving) {
-    if (playing !== moving) btn.lastChild.textContent = moving ? 'Stop' : 'Play its path';
+    if (playing !== moving) btn.lastChild.textContent = moving ? 'Stop' : 'Play the snail’s path';
     playing = moving;
     btn.classList.toggle('stop', moving);
-    where.textContent = !place ? 'The snail is resting or hiding now.' : moving ? `At ${clock(time)}, it was ${place}.` : `Last seen ${place}, ${ago(time)}.`;
+    where.textContent = !place ? 'The snail is resting or hiding now.' : moving ? `At ${clock(time)}, the snail was ${place}.` : `The snail was last seen ${place}, ${ago(time)}.`;
   }
   function show3d() {
     btn.hidden = list.length < 3; btn.style.display = btn.hidden ? 'none' : '';
@@ -22,10 +22,10 @@
   async function open3d() {
     const canvas = $('snail-3d');
     try {
-      const { start } = await import('/tank3d.js?v=14');
+      const { start } = await import('/tank3d.js?v=15');
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); $('snail-zoom').hidden = false; show3d();
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
-    } catch { tank = null; canvas.remove(); flat = true; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }
+    } catch { tank = null; canvas.remove(); flat = true; $('snail-title').textContent = 'Follow the snail'; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }
   }
   let asked = false;
   new IntersectionObserver((all) => { const e = all[all.length - 1]; if (e.isIntersecting && !asked) { asked = true; open3d(); } if (tank) tank.awake(e.isIntersecting); }, { rootMargin: '200px' }).observe($('snail-map'));

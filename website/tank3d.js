@@ -330,13 +330,16 @@ export const THINGS = {
 const LOOK = `.pin3d,.pin3d:hover,.pin3d:active,.pin3d:focus{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0!important;border-radius:50%;background:none!important;box-shadow:none!important;opacity:0;pointer-events:none}.pin3d:focus-visible{opacity:1;outline:3px solid #fff;outline-offset:-6px}
 .card3d,.tag3d{position:absolute;left:0;top:0;width:max-content;background:#fff;color:#0a2b33;pointer-events:none}.card3d{max-width:min(250px,80%);padding:12px 16px 13px;border-radius:14px;font-size:15px;line-height:1.4;box-shadow:0 8px 26px #0007}.card3d b{display:block;font-size:17px;line-height:1.25}.card3d i{display:block;font-style:normal;font-weight:600;color:#0b6f63}.card3d:empty,.tag3d:empty{display:none}
 .tag3d{padding:5px 11px 6px;border-radius:9px;font-size:14px;font-weight:600;line-height:1.3;box-shadow:0 3px 12px #0006}
+.zzz3d{position:absolute;left:0;top:0;pointer-events:none}.zzz3d[hidden]{display:none}.zzz3d i{position:absolute;left:0;bottom:0;font:italic 700 15px/1 Georgia,serif;color:#fff;text-shadow:0 1px 5px #04161f,0 0 2px #04161f;opacity:0;animation:zzz3d 4.5s linear infinite}.zzz3d i:nth-child(2){animation-delay:1.5s}.zzz3d i:nth-child(3){animation-delay:3s}
+@keyframes zzz3d{0%{transform:translate(0,0) scale(.7);opacity:0}15%{opacity:1}70%{opacity:.9}100%{transform:translate(24px,-46px) scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.zzz3d i{animation:none;opacity:1}.zzz3d i:nth-child(2){transform:translate(11px,-13px) scale(1.25)}.zzz3d i:nth-child(3){transform:translate(25px,-29px) scale(1.5)}}
 .spots3d{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
 // things: { name: { at: () => where its card points to, parts: [what you can click], moves: true, shown: () => true } }
 function clickable(canvas, cam, things) {
   if (!document.getElementById('look3d')) { const s = document.createElement('style'); s.id = 'look3d'; s.textContent = LOOK; document.head.append(s); }
-  const el = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; }, layer = el('div', 'spots3d'), card = el('div', 'card3d'), tag = el('div', 'tag3d'), pin = el('button', 'pin3d');
+  const el = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; }, layer = el('div', 'spots3d'), card = el('div', 'card3d'), tag = el('div', 'tag3d'), zzz = el('div', 'zzz3d'), pin = el('button', 'pin3d');
   const names = Object.keys(things), ray = new THREE.Raycaster(), v = V(0, 0, 0), m = new THREE.Vector2(), mouse = { on: false, x: 0, y: 0, until: 0 }, here = V(0, 0, 0); let open = '', over = '', sel = 0;
-  card.setAttribute('aria-live', 'polite'); pin.type = 'button'; pin.setAttribute('aria-label', 'Things in the tank. Use the left and right arrow keys.'); layer.append(pin, tag, card); canvas.after(layer);
+  card.setAttribute('aria-live', 'polite'); pin.type = 'button'; pin.setAttribute('aria-label', 'Things in the tank. Use the left and right arrow keys.'); zzz.innerHTML = '<i>z</i><i>z</i><i>z</i>'; zzz.hidden = true; zzz.setAttribute('aria-hidden', 'true'); layer.append(zzz, pin, tag, card); canvas.after(layer);
   const parts = [];
   for (const n of names) {                            // each thing gets its own colours, so that it can light up alone
     const t = things[n], own = new Map(); t.skins = [];
@@ -371,6 +374,8 @@ function clickable(canvas, cam, things) {
     if (mouse.on && mouse.until && now > mouse.until) mouse.on = false;
     if (mouse.on && !mouse.until && now > next) { next = now + 80; const o = hit(mouse.x, mouse.y); hover(o ? o.object.userData.thing : ''); }
     if (over) { const tw = tag.offsetWidth, x = Math.max(6, Math.min(w - tw - 6, mouse.x - tw / 2)), y = mouse.y - 42; tag.style.transform = `translate(${x}px,${y > 4 ? y : mouse.y + 26}px)`; }
+    const nap = things.fish.asleep(); if (zzz.hidden === nap) zzz.hidden = !nap;
+    if (nap) { v.copy(things.fish.at()).project(cam); zzz.style.transform = `translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`; }
     if (!open) return;
     if (things[open].moves) here.copy(things[open].at());
     v.copy(here).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, ok = v.z < 1 && x > 0 && x < w && y > 0 && y < h && things[open].shown?.() !== false;
@@ -517,7 +522,7 @@ function aroundHoles(list, find) {
 }
 const dotSize = (q, i) => (q.place !== 'gap' ? 1 : i % 3 ? 0 : .6);       // small, few dots where nobody saw it
 // ------------------------------------------------ put it together
-export function start(canvas, { onPlace = () => {}, still = false } = {}) {
+export function start(canvas, { onPlace = () => {}, still = false, night = null } = {}) {
   const low = Math.min(innerWidth, innerHeight) < 600;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
@@ -608,20 +613,21 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const shape = (geo, parent, x, y, z) => { const b = new THREE.Mesh(geo); b.position.set(x, y, z); parent.add(b); return b; }, ball3 = (a, b, c) => new THREE.SphereGeometry(1, 16, 10).scale(a, b, c), spot = V(0, 0, 0), seen = () => rig.visible;
   // It never stands between the eye and the tank: then it is hidden.
   const inTheWay = () => cam.position.z > RIG.z && Math.abs(cam.position.x - RIG.x) < .6 * (cam.position.z - RIG.z);
+  let asleep = false;
   const at3 = (x, y, z) => () => spot.set(x, y, z), body = (...a) => { const b = shape(...a); b.visible = false; return b; };
   const spots = clickable(canvas, cam, {
     plants: { at: () => spot.copy(bigAt).add(V(-.6, 13, 3)), parts: [G.big, G.roots] },
     cave: { at: () => spot.copy(CAVE).add(V(2.6, 5.2, 4)), parts: [G.cave] },
     stand: { at: () => rig.localToWorld(spot.set(0, 8.4, -5.3)), parts: [body(new THREE.BoxGeometry(3.6, 12.5, 4.6), rig, 0, 8, -4)], shown: seen },
     water: { at: at3(-18.9, 13.4, 6.9), parts: [body(new THREE.CylinderGeometry(1.1, 1.1, 14.6, 8), scene, -18.9, 16.4, 6.4), G.extras.children[0]] },
-    fish: { moves: true, at: () => spot.copy(fish.position).add(V(0, 2.4, 0)), parts: [body(ball3(4, 2.6, 1.6), fish, -1, 0, 0)] },
+    fish: { moves: true, asleep: () => asleep, at: () => spot.copy(fish.position).add(V(asleep ? -1.6 : 0, asleep ? .8 : 2.4, 0)), parts: [body(ball3(4, 2.6, 1.6), fish, -1, 0, 0)] },
     snail: { moves: true, at: () => spot.copy(snail.position).add(V(0, 1.4, 0)), parts: [body(ball3(1.8, 1.6, 1.6), snail, 0, .6, 0)], shown: () => snail.visible },
     small: { at: () => spot.copy(smallAt).add(V(0, 7, 1)), parts: [G.small, G.moss] },
     stone: { at: () => spot.copy(G.slate.position).add(V(0, 2, 2.6)), parts: [G.slate] },
     wood: { at: at3(-11.5, 7.6, -2.6), parts: [G.wood] },
     pebbles: { at: at3(-14, 4.5, 6), parts: [G.pebbles] },
     cones: { at: at3(-11.2, 4.6, 3.4), parts: G.cones.children.map((c) => body(new THREE.SphereGeometry(1.35, 10, 8), scene, c.position.x, c.position.y, c.position.z)).concat(G.cones) },
-    dry: { at: at3(-12, 23, 3), parts: [G.extras.children[3]] },
+    dry: { at: () => spot.set(G.extras.children[3].position.x + 7, 23, 3), parts: [G.extras.children[3]] },
     bed: { at: at3(-15, 20.6, -4.5), parts: [G.extras.children[1], G.extras.children[2]] },
     filter: { at: at3(12, 20, -7), parts: [G.filter] },
     gravel: { at: at3(0, 3.5, 6), parts: [body(new THREE.BoxGeometry(39.4, 3, 19.6), scene, 0, 1.75, 0)] },
@@ -648,17 +654,34 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const LONG = swim.getLength(), CALM = LONG / 46, FAST = 30, SHY = 5;      // centimetres, and centimetres a second
   let round = 0, speed = CALM, way = 1, scared = 0, wait = 0, fins = 0, yaw = null;
   const ahead = (far) => swim.getPointAt((((round + far / LONG) % 1) + 1) % 1, pos);
+  // At night, when the light of the real tank is off (10 pm to 7 am in Calgary), he lies on his leaf bed. If somebody comes too close he swims off, and comes back later.
+  const eyes = new THREE.Raycaster(V(-14.9, 22.6, -4.2), V(0, -1, 0)); G.extras.updateMatrixWorld(true);
+  const BED = V(-14.9, (eyes.intersectObject(G.extras.children[2])[0]?.point.y ?? 20.8) + .42, -4.2), GATE = 1 / 8;      // GATE: where he leaves his round to go to bed
+  const toBed = new THREE.CatmullRomCurve3([swim.getPoint(GATE), V(-5.6, 20, 1), V(-8, 21.3, -3.4), BED]), gate = (() => { const p = swim.getPoint(GATE); let best = 0, d = 99; for (let k = 0; k < 400; k++) { const q = swim.getPointAt(k / 400).distanceTo(p); if (q < d) { d = q; best = k / 400; } } return best; })(), LINK = toBed.getLength();
+  const calgary = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }), isNight = night || (() => { const h = Number(calgary.format(new Date())); return h >= 22 || h < 7; });
+  let dark = isNight(), nap = dark ? 1 : 0, up = 0, look4 = 0, roll = nap;      // nap: 0 = on his round, 1 = in bed
+  const DAY = THINGS.fish.text, leaf = G.extras.children[3], leafX = leaf.position.x; let drift = nap;      // at night the floating leaf drifts to the side, so that we can see him in bed
   const moveFish = (dt) => {
-    scared = Math.max(0, scared - dt); wait -= dt;
-    if (dt && spots.near(fish.position) < SHY) {
-      if (wait <= 0) { const free = (s) => Math.min(spots.near(ahead(s * 5)), 12) + Math.min(spots.near(ahead(s * 10)), 12) + (s === way ? 1.5 : 0); way = free(1) >= free(-1) ? 1 : -1; wait = .6; }
-      scared = .55;
+    drift += ((dark ? 1 : 0) - drift) * (1 - Math.exp(-dt * .25)); leaf.position.x = leafX + drift * 11.5;
+    scared = Math.max(0, scared - dt); up = Math.max(0, up - dt); wait -= dt; look4 += dt; if (look4 > 5) { look4 = 0; dark = isNight(); }
+    THINGS.fish.text = dark ? 'He sleeps on his leaf bed. His light is off from 10 pm to 7 am.' : DAY;
+    if (dt && spots.near(fish.position) < (nap > .9 ? 3 : SHY)) {
+      if (wait <= 0 && !nap) { const free = (s) => Math.min(spots.near(ahead(s * 5)), 12) + Math.min(spots.near(ahead(s * 10)), 12) + (s === way ? 1.5 : 0); way = free(1) >= free(-1) ? 1 : -1; wait = .6; }
+      scared = .55; up = 7;
     }
-    speed += (way * (scared ? FAST : CALM) - speed) * (1 - Math.exp(-dt * (scared ? 9 : 2.2)));
-    round = (((round + speed * dt / LONG) % 1) + 1) % 1; fins += dt * (1 + Math.max(0, Math.abs(speed) - CALM) * .09);
-    fish.position.copy(ahead(0)); fish.position.y += Math.sin(clock * .9) * .25; swim.getTangentAt(round, dir).multiplyScalar(way);
+    const sleepy = dark && !up, off = (((gate - round) % 1) + 1.5) % 1 - .5;       // off: how far the way to bed is, and on which side
+    if (sleepy && !nap && !scared) way = off >= 0 ? 1 : -1;
+    speed += (way * (scared ? FAST : sleepy ? 4 : CALM) - speed) * (1 - Math.exp(-dt * (scared ? 9 : 2.2)));
+    fins += dt * (nap > .97 ? .3 : 1 + Math.max(0, Math.abs(speed) - CALM) * .09);
+    if (nap || (sleepy && Math.abs(off) * LONG < .4)) {
+      const go = sleepy ? 1 : -1; if (dt) nap = Math.min(1, Math.max(0, nap + go * dt * (scared || up > 5 ? FAST : 4 * Math.min(1, .25 + (1 - nap) * 5)) / LINK));
+      round = gate; toBed.getPointAt(nap, fish.position); toBed.getTangentAt(nap, dir).multiplyScalar(go); if (nap > .97) dir.set(-1, 0, 0);     // his head to the open side
+      if (!nap) speed = way * Math.abs(speed);
+    } else { round = (((round + speed * dt / LONG) % 1) + 1) % 1; fish.position.copy(ahead(0)); swim.getTangentAt(round, dir).multiplyScalar(way); }
+    const lie = sleepy && nap > .97 ? 1 : 0; asleep = lie === 1 && roll > .8; roll += (lie - roll) * (1 - Math.exp(-dt * (lie ? 1.2 : 9)));
+    fish.position.y += Math.sin(clock * .9) * (.25 * (1 - nap) + .04);
     const want = Math.atan2(-dir.z, dir.x); if (yaw === null || !dt) yaw = want; else yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (1 - Math.exp(-dt * (scared ? 14 : 6)));
-    fish.rotation.set(0, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)), dir.y * .5); fish.userData.move(fins);
+    fish.rotation.set(roll * 1.12, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)) * (1 - roll), dir.y * .5 * (1 - roll)); fish.userData.move(fins);
   };
   const placeSnail = () => {
     if (!path.length) return;
