@@ -22,13 +22,13 @@
   async function open3d() {
     const canvas = $('snail-3d');
     try {
-      const { start } = await import('/tank3d.js?v=13');
+      const { start } = await import('/tank3d.js?v=14');
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); $('snail-zoom').hidden = false; show3d();
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
     } catch { tank = null; canvas.remove(); flat = true; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }
   }
   let asked = false;
-  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked) { asked = true; open3d(); } if (tank) tank.awake(e.isIntersecting); }, { rootMargin: '200px' }).observe($('snail-map'));
+  new IntersectionObserver((all) => { const e = all[all.length - 1]; if (e.isIntersecting && !asked) { asked = true; open3d(); } if (tank) tank.awake(e.isIntersecting); }, { rootMargin: '200px' }).observe($('snail-map'));
   // ---- the flat picture
   const put = (x, y) => now.setAttribute('transform', `translate(${x} ${y}) scale(1)`);
   const clock = (t) => new Date(t * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' });

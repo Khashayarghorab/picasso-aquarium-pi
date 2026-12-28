@@ -110,12 +110,12 @@
   }
   async function open3d() {
     try {
-      const { start: fillTank } = await import('/tank3d.js?v=13');
+      const { start: fillTank } = await import('/tank3d.js?v=14');
       tank3d = fillTank($('tank3d'), { onPlace: where3d, still: calm }); $('wait3d').remove(); show3d(path3d); layers();
     } catch (e) { $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
   }
   let asked3d = false;
-  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked3d) { asked3d = true; open3d(); } if (tank3d) tank3d.awake(e.isIntersecting); }, { rootMargin: '250px' }).observe($('stage3d'));
+  new IntersectionObserver((all) => { const e = all[all.length - 1]; if (e.isIntersecting && !asked3d) { asked3d = true; open3d(); } if (tank3d) tank3d.awake(e.isIntersecting); }, { rootMargin: '250px' }).observe($('stage3d'));
   const mark3d = (v) => views.forEach((b) => b.setAttribute('aria-pressed', String(b === v)));
   views.forEach((b) => b.addEventListener('click', () => { if (tank3d) { tank3d.look(b.dataset.view); mark3d(b); } }));
   $('tank3d').addEventListener('free', () => mark3d(null));

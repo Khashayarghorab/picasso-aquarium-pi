@@ -356,9 +356,9 @@ function clickable(canvas, cam, things) {
   const hit = (x, y) => { aim(x, y); return ray.intersectObjects(parts.filter((b) => things[b.userData.thing].shown?.() !== false), false)[0]; };
   const place = (e) => { const r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; };
   let down = null, next = 0;
-  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; place(e); if (e.pointerType !== 'mouse') { mouse.on = true; mouse.until = performance.now() + 500; } hover(''); });
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, e.timeStamp]; place(e); if (e.pointerType !== 'mouse') { mouse.on = true; mouse.until = performance.now() + 500; } hover(''); });
   canvas.addEventListener('pointerup', (e) => {
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && performance.now() - down[2] < 500) { place(e); const h = hit(mouse.x, mouse.y), n = h ? h.object.userData.thing : ''; if (n || open) show(n || open, h?.point); }
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && e.timeStamp - down[2] < 600) { place(e); const h = hit(mouse.x, mouse.y), n = h ? h.object.userData.thing : ''; if (n || open) show(n || open, h?.point); }
     down = null;
   });
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (e.buttons) { mouse.on = false; hover(''); return; } place(e); mouse.on = true; mouse.until = 0; next = Math.min(next, performance.now()); });
