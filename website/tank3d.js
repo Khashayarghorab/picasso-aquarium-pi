@@ -150,9 +150,8 @@ function cave(load) {
   const stone = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2, vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   const out = new THREE.Mesh(shell(1, 220, 120), stone); out.castShadow = out.receiveShadow = true; g.add(out);
   g.add(new THREE.Mesh(shell(.86, 90, 50), new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1, side: THREE.DoubleSide })));
-  const simple = new THREE.Mesh(shell(1, 60, 34)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
-  const inner = new THREE.Mesh(shell(.84, 40, 24, true)); inner.visible = false; inner.userData.place = 'cave'; g.add(inner);     // it can sit inside the cave too
-  // a thick stone edge around each hole
+  const simple = new THREE.Mesh(shell(1, 72, 40)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
+    // a thick stone edge around each hole
   const find = (h, a, b, grow) => {                  // walk to the stone surface at this place of the hole's edge
     const u = h.c[0] + Math.cos(a) * h.r[0] * grow, y = Math.max(-.6, h.c[1] + Math.sin(a) * h.r[1] * grow), v = V(0, 0, 0), d = V(0, 0, 0); let s = u / 6, q = y / 9.6;
     for (let i = 0; i < 40; i++) {
@@ -168,7 +167,7 @@ function cave(load) {
     for (let i = 0; i < p.count; i++) { const k = .24 * noise(p.getX(i) * .9 + 3, p.getY(i) * .9, p.getZ(i) * .9) + .12 * noise(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); col.push(.86, .84, .72); }
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i) * .16);
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, stone); m.castShadow = true; g.add(m);
+    const m = new THREE.Mesh(geo, stone); m.castShadow = true; m.userData.place = 'cave'; g.add(m);
   });
   g.position.copy(CAVE); return g;
 }
@@ -333,46 +332,101 @@ function eye() {
   return { o: V(...CAMERA.at), f, r: r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)), u: u.clone().multiplyScalar(Math.cos(roll)).addScaledVector(r, -Math.sin(roll)) };
 }
 // A point in the live picture -> the first thing behind it in the tank: {p, n, place}.
+// find.top = the highest solid thing at a place on the ground, find.cave = the nearest stone of the cave.
 function finder(solids) {
-  const e = eye(), ray = new THREE.Raycaster(), { w, d, water } = TANK;
-  return (px, py, front) => {
+  const e = eye(), ray = new THREE.Raycaster(), { w, d, water } = TANK, stone = solids.filter((m) => m.userData.place === 'cave'), low = solids.filter((m) => m.userData.place !== 'filter');
+  const aim = (x, y) => e.f.clone().multiplyScalar(CAMERA.focal).addScaledVector(e.r, x - 320).addScaledVector(e.u, 240 - y).normalize();
+  const normal = (hit, dir) => { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); return n.dot(dir) > 0 ? n.negate() : n; };
+  const inside = (p) => { p.x = Math.max(-w / 2 + .3, Math.min(w / 2 - .3, p.x)); p.y = Math.max(ground(p.x, p.z) + .1, Math.min(water, p.y)); return p; };
+  const outside = (hit, dir) => hit && normal(hit, dir).dot(V(hit.point.x - CAVE.x, (hit.point.y - CAVE.y) * .5, hit.point.z - CAVE.z)) > 0;      // not the inner side, seen through a hole
+  const cave = (px, py, far) => {                      // look around this place of the picture for the nearest stone
     const [x, y] = toModel(px, py);
-    const dir = e.f.clone().multiplyScalar(CAMERA.focal).addScaledVector(e.r, x - 320).addScaledVector(e.u, 240 - y).normalize(), at = (t) => e.o.clone().addScaledVector(dir, t);
-    const inside = (p) => { p.x = Math.max(-w / 2 + .3, Math.min(w / 2 - .3, p.x)); p.y = Math.max(ground(p.x, p.z) + .1, Math.min(water, p.y)); return p; };
-    const t0 = (d / 2 - .1 - e.o.z) / dir.z;
+    for (let r = 0; r <= far; r += 3) for (let k = 0, N = r ? Math.ceil(r * 1.6) : 1; k < N; k++) {
+      const a = k / N * Math.PI * 2, dir = aim(x + Math.cos(a) * r, y + Math.sin(a) * r); ray.set(e.o, dir); const hit = ray.intersectObjects(stone, false)[0];
+      if (outside(hit, dir) && hit.point.y > ground(hit.point.x, hit.point.z)) return { place: 'cave', p: hit.point.clone(), n: normal(hit, dir) };
+    }
+    return null;
+  };
+  const find = (px, py, front) => {
+    const [x, y] = toModel(px, py), dir = aim(x, y), at = (t) => e.o.clone().addScaledVector(dir, t), t0 = (d / 2 - .1 - e.o.z) / dir.z;
     if (front) return { place: 'front', p: inside(at(t0)), n: V(0, 0, -1) };
     ray.set(e.o, dir); const hit = ray.intersectObjects(solids, false)[0], walls = [[(-d / 2 + .1 - e.o.z) / dir.z, 'back', V(0, 0, 1)]];
+    if (hit && hit.object.userData.place === 'cave' && !outside(hit, dir)) return cave(px, py, 90);       // in a hole: it sits on the edge
     for (const s of [-1, 1]) if (dir.x * s > 0) walls.push([(s * (w / 2 - .1) - e.o.x) / dir.x, 'side', V(-s, 0, 0)]);
     let [t, place, n] = walls.sort((a, b) => a[0] - b[0])[0];
-    if (hit && hit.distance < t) { t = hit.distance; place = hit.object.userData.place; n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(dir) > 0) n.negate(); }
+    if (hit && hit.distance < t) { t = hit.distance; place = hit.object.userData.place; n = normal(hit, dir); }
     for (let k = Math.max(0, t0), a = at(k); k < t; k += .25, a = at(k)) if (a.y < ground(a.x, a.z)) { t = k; place = 'ground'; n = V(0, 1, 0); break; }
-    return { place, p: inside(at(t)), n };
+    const p = inside(at(t));
+    if ((place === 'ground' || place === 'filter' || place === 'back') && Math.hypot((p.x - CAVE.x) / 6.6, (p.z - CAVE.z) / 5.4) < 1) return cave(px, py, 90) || { place, p, n };     // seen through a hole
+    return { place, p, n };
   };
+  find.cave = cave;
+  find.edge = (h, a) => {                              // a point on the stone edge around a hole
+    const H = HOLES[h], u = H.c[0] + Math.cos(a) * H.r[0] * 1.08, y = H.c[1] + Math.sin(a) * H.r[1] * 1.08, side = h === 0 ? V(0, 0, 1) : V(h === 1 ? 1 : -1, 0, 0), dir = side.clone().negate();
+    const from = V(h ? 0 : u, y, h ? u : 0).add(CAVE).addScaledVector(side, 14); from.y = Math.max(from.y, ground(h ? CAVE.x + side.x * 5 : from.x, h ? from.z : CAVE.z + 5) + .15);
+    ray.set(from, dir); const hit = ray.intersectObjects(stone, false)[0]; return hit ? { p: hit.point.clone(), n: normal(hit, dir) } : null;
+  };
+  find.top = (x, z) => { const dir = V(0, -1, 0); ray.set(V(x, 24, z), dir); const hit = ray.intersectObjects(low, false)[0], y = ground(x, z) + .1; return hit && hit.point.y > y ? { place: hit.object.userData.place, p: hit.point.clone(), n: normal(hit, dir) } : { place: 'ground', p: V(x, y, z), n: V(0, 1, 0) }; };
+  return find;
 }
 // The real path: [seconds, x, y, 1 when it was on the front glass] -> points on the things in the tank.
 function realPath(list, find) {
   const out = []; let far = 0; for (let i = 1; i < list.length; i++) far += Math.hypot(list[i][1] - list[i - 1][1], list[i][2] - list[i - 1][2]);
-  const step = Math.max(4, far / 700);
+  const step = Math.max(4, far / 700); let on = '';
   list.forEach((b, i) => {
-    const a = list[i - 1] || b, px = Math.hypot(b[1] - a[1], b[2] - a[2]), lost = b[0] - a[0] > 600 && px > 35, N = !i ? 1 : Math.max(1, Math.ceil(px / step));
-    for (let k = 1; k <= N; k++) { const f = k / N, q = { time: a[0] + (b[0] - a[0]) * f, ...find(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, f < .5 ? a[3] : b[3]) }; if (lost && k < N) q.place = 'gap'; out.push(q); }
+    const a = list[i - 1] || b, px = Math.hypot(b[1] - a[1], b[2] - a[2]), lost = b[0] - a[0] > 600 && px > 35, N = lost || !i ? 1 : Math.max(1, Math.ceil(px / step));
+    for (let k = 1; k <= N; k++) {
+      const f = k / N, x = a[1] + (b[1] - a[1]) * f, y = a[2] + (b[2] - a[2]) * f; let q = find(x, y, f < .5 ? a[3] : b[3]);
+      // It cannot step from the cave to the glass or the filter behind it: then it is still on the edge of the cave.
+      if (!lost && on === 'cave' && ['back', 'filter', 'side'].includes(q.place)) q = find.cave(x, y, 45) || q;
+      on = q.place; out.push({ time: a[0] + (b[0] - a[0]) * f, ...q });
+    }
   });
   for (let k = 0; k < 3; k++) for (let i = 1; i < out.length - 1; i++) if (out[i].place === out[i - 1].place && out[i].place === out[i + 1].place) out[i].n.add(out[i - 1].n).add(out[i + 1].n).normalize();
-  return noJumps(out);
+  return aroundHoles(crawl(out, find), find);
 }
 
-// No jumps: when two points are far apart, go straight from one to the next.
-function noJumps(list) {
-  const out = [];
+// No jumps and no flying: when two points are far apart, crawl straight from one to the next, down one thing, over the ground and up the other.
+function crawl(list, find) {
+  const out = [], WALL = ['back', 'front', 'side', 'filter'];
   list.forEach((b, i) => {
     const a = list[i - 1], far = a ? a.p.distanceTo(b.p) : 0;
-    for (let k = 1, N = far > .9 ? Math.ceil(far / .4) : 0; k < N; k++) {
-      const f = k / N, n = a.n.clone().lerp(b.n, soft(f)); if (n.lengthSq() < .05) n.y += .5;
-      out.push({ place: far > 3 ? 'gap' : f < .5 ? a.place : b.place, time: a.time + (b.time - a.time) * f, p: a.p.clone().lerp(b.p, f), n: n.normalize() });
+    if (far > .9) {
+      const way = [a], line = (p, q, n, place) => { const N = Math.ceil(p.distanceTo(q) / .7); for (let k = 1; k <= N; k++) way.push({ place, p: p.clone().lerp(q, k / N), n: n.clone() }); };
+      if (WALL.includes(a.place) && a.place === b.place && a.n.dot(b.n) > .9) line(a.p, b.p, a.n, a.place);       // on the same glass: just straight
+      else {
+        const foot = (q) => V(q.p.x + q.n.x * .1, ground(q.p.x, q.p.z) + .1, q.p.z + q.n.z * .1), A = WALL.includes(a.place) ? foot(a) : a.p, B = WALL.includes(b.place) ? foot(b) : b.p;
+        if (A !== a.p) line(a.p, A, a.n, 'gap');
+        const N = Math.max(1, Math.ceil(Math.hypot(B.x - A.x, B.z - A.z) / .5));
+        for (let k = 1; k < N; k++) { const q = find.top(A.x + (B.x - A.x) * k / N, A.z + (B.z - A.z) * k / N), l = way.at(-1); if (l.p.distanceTo(q.p) > .8) line(l.p, q.p, l.n.clone().add(q.n).normalize(), 'gap'); else way.push(q); }
+        const l = way.at(-1); if (l.p.distanceTo(B) > .8) line(l.p, B, l.n, 'gap');
+        if (B !== b.p) line(B, b.p, b.n, 'gap');
+      }
+      way.shift(); way.forEach((q, k) => out.push({ place: far > 3 ? 'gap' : b.place, p: q.p, n: q.n, time: a.time + (b.time - a.time) * (k + 1) / (way.length + 1) }));
     }
     out.push(b);
   });
   return out;
+}
+// Where the way would cross an open hole of the cave, go around it on the stone edge.
+function aroundHoles(list, find) {
+  const out = [], v = V(0, 0, 0);
+  for (const q of list) {
+    v.copy(q.p).sub(CAVE); let edge = null;
+    if (['cave', 'gap'].includes(q.place)) HOLES.forEach((H, h) => {
+      const c = H.at(v); if (!c || edge || Math.abs(h ? v.x : v.z) < 1.2 || v.length() > 9) return;
+      const x = (c[0] - H.c[0]) / H.r[0], y = (c[1] - H.c[1]) / H.r[1]; if (x * x + y * y < 1) edge = [h, Math.atan2(y, x)];
+    });
+    const last = out.at(-1), put = (a) => { const e = find.edge(edge[0], a); if (e) out.push({ ...q, ...e, edge: [edge[0], a] }); };
+    if (!edge) { out.push(q); continue; }
+    if (last && last.edge && last.edge[0] === edge[0]) {
+      let turn = edge[1] - last.edge[1]; turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2; const N = Math.ceil(Math.abs(turn) / .18), from = last.edge[1];
+      for (let k = 1; k < N; k++) put(from + turn * k / N);
+    }
+    put(edge[1]);
+  }
+  const smooth = []; out.forEach((b, i) => { const a = out[i - 1], N = a ? Math.ceil(a.p.distanceTo(b.p) / .8) : 1; for (let k = 1; k < N; k++) smooth.push({ ...b, p: a.p.clone().lerp(b.p, k / N) }); smooth.push(b); });
+  return smooth;
 }
 const dotSize = (q, i) => (q.place !== 'gap' ? 1 : i % 3 ? 0 : .6);       // small, few dots where nobody saw it
 // ------------------------------------------------ put it together
