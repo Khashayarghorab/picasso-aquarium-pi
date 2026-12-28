@@ -1,0 +1,445 @@
+// A 3D model of Picasso's tank, made from photos. Units are centimetres.
+// x: left to right, y: up, z: back (-) to front (+).
+import * as THREE from './three/three.js';     // three.js 0.187, only the parts used here
+
+export const TANK = { w: 40, h: 25, d: 20, water: 23 };   // the width was measured, the rest is estimated
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ------------------------------------------------ small helpers
+let seed = 7;
+const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+const soft = (t) => t * t * (3 - 2 * t);
+function noise(x, y, z) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = soft(x - X), v = soft(y - Y), w = soft(z - Z);
+  let s = 0;
+  for (let i = 0; i < 8; i++) {
+    const a = i & 1, b = (i >> 1) & 1, c = i >> 2;
+    s += hash(X + a, Y + b, Z + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+  }
+  return s * 2 - 1;
+}
+const fbm = (x, y, z) => noise(x, y, z) * .55 + noise(x * 2.1, y * 2.1, z * 2.1) * .3 + noise(x * 4.3, y * 4.3, z * 4.3) * .15;
+const canvasTexture = (w, h, draw) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+};
+const reshape = (geo, f) => {                       // move every point of a shape
+  const p = geo.attributes.position, v = V(0, 0, 0);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v); p.setXYZ(i, v.x, v.y, v.z); }
+  geo.computeVertexNormals(); return geo;
+};
+
+export const ground = (x, z) => 3.3 - z * .1 + noise(x * .13, 0, z * .15) * .55 + Math.max(0, x - 8) * .03;
+
+// ------------------------------------------------ things in the tank
+function gravel(low) {
+  const g = new THREE.Group(), step = low ? .5 : .36, r = step * .62;
+  const base = reshape(new THREE.PlaneGeometry(39.2, 19.2, 60, 30).rotateX(-Math.PI / 2), (v) => { v.y = ground(v.x, v.z) - .12; });
+  g.add(new THREE.Mesh(base, new THREE.MeshStandardMaterial({ color: 0x1b1614, roughness: 1 })));
+  const spots = [];
+  for (let z = -9.5; z <= 9.6; z += step) for (let x = -19.5; x <= 19.6; x += step) spots.push([x + rnd(-.13, .13), z + rnd(-.13, .13)]);
+  for (const s of [9.62, -9.62]) for (let x = -19.5; x <= 19.6; x += step) for (let y = 1; y < ground(x, s); y += step) spots.push([x, s, y]);
+  for (const s of [19.62, -19.62]) for (let z = -9.5; z <= 9.6; z += step) for (let y = 1; y < ground(s, z); y += step) spots.push([s, z, y]);
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 7, 5), new THREE.MeshStandardMaterial({ roughness: .92 }), spots.length);
+  const o = new THREE.Object3D(), c = new THREE.Color();
+  spots.forEach(([x, z, y], i) => {
+    o.position.set(x, (y ?? ground(x, z)) + rnd(-.1, .1), z); o.scale.setScalar(rnd(.78, 1.15)); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    const k = rnd(.7, 1.25); m.setColorAt(i, rnd() < .003 ? c.set(0xb99b6b) : c.setRGB(.052 * k, .04 * k, .035 * k));
+  });
+  m.receiveShadow = true; g.add(m); return g;
+}
+
+function pebbles() {
+  const g = new THREE.Group();
+  const mat = [0x2f343d, 0x262b33, 0x3a3e46, 0x2b313b].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: .48, envMapIntensity: .7 }));
+  [ // x, z, length, depth, turn, height above the ground
+    [-17.3, 6.4, 1.9, 1.3, .3, .1], [-14.9, 4.6, 2.1, 1.3, .1, .5], [-17.6, 3.6, 1.6, 1.2, -.3, .3], [-13.1, 6.7, 2.2, 1.2, .1, .1], [-15.4, 7.9, 1.4, 1.1, .6, .2],
+    [-10.7, 8.2, 2, 1.1, -.3, 0], [-16, 6, 1.6, 1.2, 1, 1], [-17.8, 8.5, 1.5, .9, .2, 0], [-13.4, 8.9, 2, .7, 0, 0],
+    [-4.2, 3.2, 1.8, 1.1, .2, .1], [-5.7, 5.9, 1.4, 1.1, .7, 0], [-1.6, 6.1, 2.1, 1.3, .1, 0], [-.3, 4, 1.3, 1, .4, 0],
+    [6.9, 5.4, 1.4, 1, .5, .1], [7.7, 6.9, 1.5, .9, .1, 0], [7.9, 8.7, 2, 1, -.1, 0], [10.3, 7.8, 1.5, 1, .4, 0], [12, 8.9, 2.1, .8, .1, 0], [15.3, 8.9, 1.7, .8, -.1, 0], [18, 8.6, 1.5, .9, .2, 0],
+  ].forEach(([x, z, a, b, turn, up], i) => {
+    const s = reshape(new THREE.SphereGeometry(1, 28, 18), (v) => { v.multiplyScalar(1 + noise(v.x + i * 5, v.y, v.z) * .13); v.set(v.x * a, v.y * .72, v.z * b); });
+    const m = new THREE.Mesh(s, mat[i % 4]); m.position.set(x, ground(x, z) + .3 + up, z); m.rotation.set(rnd(-.15, .15), turn, rnd(-.12, .12));
+    m.castShadow = m.receiveShadow = true; g.add(m);
+  });
+  return g;
+}
+
+function cones() {                                   // the two little alder cones
+  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2b1c13, roughness: .95 }), leaf = new THREE.ConeGeometry(.24, .5, 4);
+  [[-11.2, 3.4, .5], [-2.2, 4.2, 1]].forEach(([x, z, turn]) => {
+    const c = new THREE.Group();
+    for (let i = 0; i < 90; i++) {
+      const t = i / 89, y = (t - .5) * 2.4, r = .85 * Math.sqrt(1 - (y / 1.35) ** 2), a = i * 2.4, m = new THREE.Mesh(leaf, mat);
+      m.position.set(Math.cos(a) * r, y, Math.sin(a) * r); m.quaternion.setFromUnitVectors(V(0, 1, 0), V(Math.cos(a), .5, Math.sin(a)).normalize()); c.add(m);
+    }
+    c.position.set(x, ground(x, z) + .9, z); c.rotation.set(0, turn, 1.35); g.add(c);
+  });
+  return g;
+}
+
+function driftwood() {
+  const bark = canvasTexture(512, 128, (c, w, h) => {
+    c.fillStyle = '#4c3022'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) {
+      c.strokeStyle = ['#22130c', '#6d4833', '#8c6350', '#38211a', '#63392e'][i % 5]; c.globalAlpha = rnd(.15, .6); c.lineWidth = rnd(.6, 3);
+      const y = rnd(0, h), x = rnd(-60, w); c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 40, y + rnd(-5, 5), x + 80, y + rnd(-5, 5), x + rnd(90, 220), y + rnd(-4, 4)); c.stroke();
+    }
+  });
+  bark.wrapS = bark.wrapT = THREE.RepeatWrapping;
+  const mat = new THREE.MeshStandardMaterial({ map: bark, roughness: .85, side: THREE.DoubleSide }), g = new THREE.Group();
+  const branch = (pts, r0, r1, n) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), S = 70, R = 18, geo = new THREE.TubeGeometry(curve, S, 1, R), p = geo.attributes.position, c = V(0, 0, 0), v = V(0, 0, 0);
+    for (let i = 0; i <= S; i++) {
+      curve.getPointAt(i / S, c);
+      for (let j = 0; j <= R; j++) {
+        const k = i * (R + 1) + j, a = (j % R) / R * Math.PI * 2; v.fromBufferAttribute(p, k).sub(c);
+        v.multiplyScalar((r0 + (r1 - r0) * (i / S)) * (1 + .3 * noise(Math.cos(a) * 1.6 + n, Math.sin(a) * 1.6, i * .06) + .2 * noise(Math.cos(a) * 3.4 + n, Math.sin(a) * 3.4, i * .09)));
+        p.setXYZ(k, c.x + v.x, c.y + v.y, c.z + v.z);
+      }
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.place = 'wood'; g.add(m);
+    for (const [t, r] of [[1, r1], [0, r0]]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * .97, 14, 10), mat); e.scale.setScalar(1); e.position.copy(curve.getPointAt(t)); g.add(e); }
+  };
+  branch([[-10.6, 3.2, 1.4], [-10.5, 5.2, .9], [-9.6, 7.1, .2], [-7.6, 7.7, 0], [-5.4, 7, .4], [-3.2, 5.4, 1], [-1.4, 4.1, 1.7]], 1.25, .62, 0);
+  branch([[-9.9, 6.4, .4], [-8.6, 8, -.2], [-7.4, 8.3, -.4]], .8, .35, 9);
+  branch([[-10.4, 3.9, 1.3], [-12.5, 3.9, 1.8], [-14.6, 3.7, 1.7]], .75, .4, 20);
+  return g;
+}
+
+function slate(load) {
+  const t = load('photos/stone-grey.jpg'), mat = new THREE.MeshStandardMaterial({ map: t, color: 0xcfd6d8, roughness: .8, flatShading: true });
+  const geo = reshape(new THREE.IcosahedronGeometry(1, 5), (v) => {
+    const k = 1 + .2 * noise(v.x * 1.5 + 3, v.y * 1.5, v.z * 1.5) + .05 * noise(v.x * 6, v.y * 6, v.z * 6), m = Math.max(Math.abs(v.x), Math.abs(v.y) * 1.05, Math.abs(v.z));
+    v.multiplyScalar(k * (.55 + .45 / m)).multiply(V(3.7, 3.1, 2.6)); v.x += v.y * .15;
+  });
+  const m = new THREE.Mesh(geo, mat); m.position.set(-11.6, ground(-12, -5) + 1.4, -5.2); m.rotation.y = .35; m.userData.place = 'stone'; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+// The cave: a hollow, lumpy stone hill with a hole in the front and one on the right.
+const CAVE = V(13.3, 3.2, 2.2);
+function cavePoint(d, out) {                         // d = a direction -> a point on the stone
+  const ridge = Math.abs(noise(d.x * 5 + 2, d.y * 1.6, d.z * 5));
+  const k = 1 + .2 * fbm(d.x * 1.8 + 4, d.y * 1.8, d.z * 1.8) + .12 * (.5 - ridge) + .045 * noise(d.x * 9, d.y * 9, d.z * 9) + .012 * noise(d.x * 26, d.y * 26, d.z * 26);
+  const thin = 1.12 - .42 * Math.max(0, d.y);
+  return out.set(d.x * 4.6 * thin * k + d.y * .5, d.y * 9.6 * k, d.z * 4.6 * thin * k - d.y * .9);
+}
+const HOLES = [{ c: [-.35, 3.1], r: [2, 2.05], at: (v) => (v.z > 0 ? [v.x, v.y] : null) }, { c: [-.4, 2.9], r: [1.5, 2.3], at: (v) => (v.x > 0 ? [v.z, v.y] : null) }];
+const inHole = (v, grow = 1) => HOLES.some((h) => { const q = h.at(v); return q && ((q[0] - h.c[0]) / h.r[0]) ** 2 + ((q[1] - h.c[1]) / h.r[1]) ** 2 < grow; });
+function cave(load) {
+  const g = new THREE.Group(), t = load('photos/stone-cave.jpg'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(5, 3);
+  const shell = (scale, U, W) => {
+    const geo = new THREE.SphereGeometry(1, U, W, 0, Math.PI * 2, 0, Math.PI * .56), p = geo.attributes.position, col = [], v = V(0, 0, 0), d = V(0, 0, 0), keep = [], c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      d.fromBufferAttribute(p, i).normalize(); cavePoint(d, v).multiplyScalar(scale); p.setXYZ(i, v.x, v.y, v.z);
+      const moss = Math.max(0, Math.min(1, (d.y - .45) * 1.6 + fbm(d.x * 4, d.y * 4, d.z * 4) * .9)), rust = Math.max(0, noise(d.x * 5 + 9, d.y * 5, d.z * 5) - .45);
+      c.setRGB(1, .97, .86).lerp(new THREE.Color(.6, .68, .16), moss * .75).lerp(new THREE.Color(.85, .5, .25), rust); col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const ix = geo.index.array, a = V(0, 0, 0);
+    for (let i = 0; i < ix.length; i += 3) {
+      v.set(0, 0, 0); for (let j = 0; j < 3; j++) v.add(a.fromBufferAttribute(p, ix[i + j])); v.divideScalar(3 * scale);
+      if (!inHole(v)) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    }
+    geo.setIndex(keep); geo.computeVertexNormals(); return geo;
+  };
+  const stone = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2, vertexColors: true, roughness: .95 });
+  const out = new THREE.Mesh(shell(1, 220, 120), stone); out.castShadow = out.receiveShadow = true; g.add(out);
+  g.add(new THREE.Mesh(shell(.86, 90, 50), new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1, side: THREE.DoubleSide })));
+  const simple = new THREE.Mesh(shell(1, 60, 34)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
+  // a thick stone edge around each hole
+  const find = (h, a, b, grow) => {                  // walk to the stone surface at this place of the hole's edge
+    const u = h.c[0] + Math.cos(a) * h.r[0] * grow, y = Math.max(-.6, h.c[1] + Math.sin(a) * h.r[1] * grow), v = V(0, 0, 0), d = V(0, 0, 0); let far = 5;
+    for (let i = 0; i < 14; i++) { b ? d.set(far, y, u) : d.set(u, y, far); const L = d.length(); cavePoint(d.normalize(), v); far *= .4 + .6 * v.length() / L; }
+    return b ? V(far, y, u) : V(u, y, far);
+  };
+  HOLES.forEach((h, b) => {
+    const pts = []; for (let i = 0; i < 40; i++) pts.push(find(h, i / 40 * Math.PI * 2, b, 1.04).multiplyScalar(.965));
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, .42, 14, true); geo.computeVertexNormals();
+    const n = geo.attributes.normal, p = geo.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const k = .55 * noise(p.getX(i) * .9 + 3, p.getY(i) * .9, p.getZ(i) * .9) + .12 * noise(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); col.push(.86, .84, .72); }
+    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i) * .16);
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, stone); m.castShadow = true; g.add(m);
+  });
+  g.position.copy(CAVE); return g;
+}
+
+// ------------------------------------------------ plants
+const leafSkin = (a, b, vein) => canvasTexture(128, 256, (c, w, h) => {
+  const f = c.createLinearGradient(0, 0, 0, h); f.addColorStop(0, a); f.addColorStop(1, b); c.fillStyle = f; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { c.globalAlpha = rnd(.04, .16); c.fillStyle = i % 2 ? '#fff6a0' : '#143000'; c.beginPath(); c.arc(rnd(0, w), rnd(0, h), rnd(1, 7), 0, 7); c.fill(); }
+  c.strokeStyle = vein; c.globalAlpha = .5; c.lineWidth = 1.4;
+  for (let y = 10; y < h; y += 17) for (const s of [0, w]) { c.beginPath(); c.moveTo(w / 2, y + 16); c.quadraticCurveTo(w / 2 + (s - w / 2) * .5, y + 6, s, y - 12); c.stroke(); }
+  c.globalAlpha = .9; c.lineWidth = 4; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke();
+});
+function leafShape(len, wide, bend, wave) {          // grows along +y, bends to +z
+  const g = new THREE.PlaneGeometry(1, 1, 6, 16), ph = rnd(0, 9);
+  return reshape(g, (v) => {
+    const t = v.y + .5, w = wide * Math.sin(Math.PI * Math.pow(t, .78)) ** .8 * (1 - t * .15), x = v.x * 2, a = bend * t;
+    v.set(x * w / 2, len * (Math.abs(bend) < .01 ? t : Math.sin(a) / bend), len * (Math.abs(bend) < .01 ? 0 : (1 - Math.cos(a)) / bend) + Math.abs(x) * w * .16 + Math.sin(t * 15 + ph + x) * wave * Math.abs(x));
+  });
+}
+function plant(at, leaves, skins, sway) {
+  const g = new THREE.Group(), stem = new THREE.MeshStandardMaterial({ color: 0x7c6a34, roughness: .7 }), up = V(0, 1, 0);
+  leaves.forEach(([turn, lean, stemLen, len, wide, bend, skin]) => {
+    const one = new THREE.Group(), out = V(Math.sin(turn), 0, Math.cos(turn)), tip = out.clone().multiplyScalar(Math.sin(lean) * stemLen).addScaledVector(up, Math.cos(lean) * stemLen);
+    const c = new THREE.QuadraticBezierCurve3(V(0, 0, 0), V(tip.x * .3, tip.y * .6, tip.z * .3), tip);
+    const s = new THREE.Mesh(new THREE.TubeGeometry(c, 10, .085, 6), stem); s.castShadow = true; one.add(s);
+    const l = new THREE.Mesh(leafShape(len, wide, bend, .16), skins[skin]); l.castShadow = l.receiveShadow = true;
+    const dir = c.getTangent(1), side = V(0, 0, 0).crossVectors(up, out).normalize(), face = V(0, 0, 0).crossVectors(side, dir).normalize();
+    l.matrixAutoUpdate = false; l.matrix.makeBasis(side, dir, face).setPosition(tip); one.add(l);
+    one.userData = { a: rnd(0, 6), k: rnd(.6, 1.2) }; sway.push(one); g.add(one);
+  });
+  g.position.copy(at); return g;
+}
+function roots(at, n, size) {
+  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xa89b55, roughness: .8 });
+  for (let i = 0; i < n; i++) {
+    const p = [V(0, 0, 0)]; let a = rnd(0, 6.3);
+    for (let k = 0; k < 6; k++) { a += rnd(-1.3, 1.3); const q = p[k].clone().add(V(Math.cos(a) * size * .4, rnd(-.35, .25) * size, Math.sin(a) * size * .4)); q.x *= .9; q.z *= .9; p.push(q); }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 24, .045, 4), mat));
+  }
+  g.position.copy(at); return g;
+}
+
+function filter() {
+  const g = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: .45 });
+  const add = (w, h, d, x, y, z, m = black) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; b.userData.place = 'filter'; g.add(b); };
+  add(9, 19, 2.6, 11.5, 13.5, -8.3);
+  add(1.6, 18, 1.6, 17.4, 13, -7.4);
+  add(8.6, 1.6, 1.8, 11.4, 22, -6.6, new THREE.MeshStandardMaterial({ color: 0x1c3f57, roughness: 1 }));
+  add(3.4, 8.5, 3.6, 17.6, 7.6, -5.4, new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 1 }));
+  return g;
+}
+
+function extras(load) {
+  const g = new THREE.Group();
+  // thermometer
+  const th = new THREE.Group(), glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: .25, roughness: .05 });
+  const tube = (r, h, y, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), m); c.position.y = y; th.add(c); };
+  tube(.42, 14, 0, glass); tube(.17, 13, .4, new THREE.MeshStandardMaterial({ color: 0xe0b52a, roughness: .5 })); tube(.3, 1.4, -6.1, new THREE.MeshStandardMaterial({ color: 0xc01f22, roughness: .4 }));
+  th.position.set(-18.9, 16.4, 6.4); th.rotation.z = .04; g.add(th);
+  // leaf hammock: suction cup on the left glass, plastic leaf
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(1.7, 24, 14, 0, 6.3, 0, 1.5), new THREE.MeshStandardMaterial({ color: 0xe4dfc4, roughness: .5, side: THREE.DoubleSide }));
+  cup.rotation.z = -Math.PI / 2; cup.scale.y = .7; cup.position.set(-19.8, 20.2, -1); g.add(cup);
+  const bed = new THREE.Mesh(leafShape(9.5, 3.8, .25, .05), new THREE.MeshStandardMaterial({ map: leafSkin('#2f6a2c', '#2a7a34', '#8fc97a'), roughness: .55, side: THREE.DoubleSide }));
+  bed.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); bed.position.set(-18.4, 20.6, -1); bed.castShadow = true; g.add(bed);
+  // the big dry catappa leaf that floats
+  const dry = new THREE.Mesh(leafShape(13.5, 8.6, .1, .3), new THREE.MeshStandardMaterial({ map: leafSkin('#7a4420', '#5a2f14', '#2c1507'), roughness: .8, side: THREE.DoubleSide }));
+  dry.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 + .12, 'YXZ'); dry.position.set(-19, 22.75, 3.2); dry.castShadow = true; g.add(dry);
+  return g;
+}
+
+function box() {
+  const g = new THREE.Group(), { w, h, d, water } = TANK;
+  const pane = new THREE.MeshPhysicalMaterial({ color: 0xcfeaf2, transparent: true, opacity: .07, roughness: .02, side: THREE.DoubleSide, depthWrite: false });
+  const p = (a, b, x, y, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(a, b), pane); m.position.set(x, y, z); m.rotation.y = turn; m.renderOrder = 5; g.add(m); };
+  p(w, h, 0, h / 2, d / 2, 0); p(w, h, 0, h / 2, -d / 2, 0); p(d, h, -w / 2, h / 2, 0, Math.PI / 2); p(d, h, w / 2, h / 2, 0, Math.PI / 2);
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)).translate(0, h / 2, 0), new THREE.LineBasicMaterial({ color: 0xa9d4e2, transparent: true, opacity: .55 })));
+  const black = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: .35 });
+  const bar = (a, b, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), black); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); };
+  bar(w + .9, 1.7, .5, 0, .55, d / 2 + .2); bar(w + .9, 1.7, .5, 0, .55, -d / 2 - .2); bar(.5, 1.7, d + .9, -w / 2 - .2, .55, 0); bar(.5, 1.7, d + .9, w / 2 + .2, .55, 0); bar(w, .4, d, 0, 0, 0);
+  bar(1, h, .8, -w / 2 + .1, h / 2, -d / 2 - .2);
+  // the grey wall behind (only seen from the front)
+  const wall = canvasTexture(256, 160, (c, W, H) => {
+    const f = c.createLinearGradient(0, 0, 0, H); f.addColorStop(0, '#77727c'); f.addColorStop(.6, '#7d7d7f'); f.addColorStop(1, '#8a8676'); c.fillStyle = f; c.fillRect(0, 0, W, H);
+    const glow = c.createRadialGradient(W * .5, H * .85, 5, W * .5, H * .85, 90); glow.addColorStop(0, 'rgba(255,240,205,.45)'); glow.addColorStop(1, 'rgba(255,240,205,0)'); c.fillStyle = glow; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(245,240,255,.8)'; c.fillRect(0, H * .16, W, H * .07);
+  });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: wall, roughness: 1 })); back.position.set(0, h / 2, -d / 2 - .1); back.receiveShadow = true; g.add(back);
+  // water surface
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(w - .2, d - .2, 60, 30).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xa9cfe6, transparent: true, opacity: .3, roughness: .06, metalness: .1, side: THREE.DoubleSide, depthWrite: false }));
+  top.position.y = water; top.renderOrder = 4; g.add(top);
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: .6, roughness: .05 }), 130), o = new THREE.Object3D();
+  for (let i = 0; i < 130; i++) { o.position.set(rnd(-7, 19), water - .1, rnd(-9, 9)); o.scale.setScalar(rnd(.4, 1.5)); o.updateMatrix(); drops.setMatrixAt(i, o.matrix); }
+  g.add(drops);
+  g.userData.water = top; return g;
+}
+
+// ------------------------------------------------ Picasso
+function betta() {
+  const fish = new THREE.Group(), waves = [];
+  const scales = canvasTexture(256, 128, (c, w, h) => {
+    const f = c.createLinearGradient(0, 0, w, 0); f.addColorStop(0, '#1b1236'); f.addColorStop(.22, '#2436a8'); f.addColorStop(.7, '#1f57d6'); f.addColorStop(1, '#51208a'); c.fillStyle = f; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) for (let x = 40; x < w; x += 9) { c.globalAlpha = .35; c.strokeStyle = '#8fc4ff'; c.beginPath(); c.arc(x + (y / 8 % 2) * 4, y, 5, -1.3, 1.3); c.stroke(); }
+  });
+  const body = reshape(new THREE.SphereGeometry(1, 40, 24).rotateZ(Math.PI / 2), (v) => { const t = v.x, slim = t < 0 ? 1 - .45 * t * t : 1 - .25 * t * t; v.set(t * 2.5, v.y * .78 * slim + (t > .5 ? .05 : 0), v.z * .5 * slim); });
+  const uv = body.attributes.uv, bp = body.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - (bp.getX(i) + 2.5) / 5, bp.getY(i) / 1.6 + .5);
+  fish.add(new THREE.Mesh(body, new THREE.MeshPhysicalMaterial({ map: scales, roughness: .35, metalness: .35, iridescence: .6 })));
+  for (const s of [1, -1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 10), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: .1 })); e.position.set(1.85, .2, s * .33); fish.add(e);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.17, .035, 8, 20), new THREE.MeshStandardMaterial({ color: 0x9fc6ff, roughness: .3 })); ring.position.set(1.85, .2, s * .39); fish.add(ring);
+  }
+  const skin = canvasTexture(256, 256, (c, w, h) => {
+    const f = c.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#2a48c8'); f.addColorStop(.3, '#5a1f8f'); f.addColorStop(.55, '#c81f3c'); f.addColorStop(1, '#e8344a'); c.fillStyle = f; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 7) { c.strokeStyle = x % 14 ? 'rgba(20,10,60,.5)' : 'rgba(130,160,255,.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  });
+  const finMat = new THREE.MeshStandardMaterial({ map: skin, side: THREE.DoubleSide, roughness: .5, transparent: true, opacity: .94, emissive: 0x300812, emissiveIntensity: .5 });
+  const fin = (from, a0, a1, len, root, ruffle) => {   // a fan: from = [x0,y0,x1,y1] along the body
+    const g = new THREE.PlaneGeometry(1, 1, 30, 12), p = g.attributes.position, rest = [];
+    for (let i = 0; i < p.count; i++) {
+      const s = p.getX(i) + .5, t = .5 - p.getY(i), a = a0 + (a1 - a0) * s, L = len(s) * (1 + .07 * Math.sin(s * 40));
+      p.setXYZ(i, from[0] + (from[2] - from[0]) * s + Math.cos(a) * L * t, from[1] + (from[3] - from[1]) * s + Math.sin(a) * L * t - t * t * .5, 0); rest.push(s, t);
+    }
+    const m = new THREE.Mesh(g, finMat); waves.push({ p, rest, ruffle, root, g }); fish.add(m);
+  };
+  fin([-2.3, .35, -2.3, -.35], 2.35, 3.95, (s) => 3.6 + Math.sin(s * Math.PI) * .7, 0, .55);
+  fin([-.2, .72, -1.7, .5], 1.8, 2.5, (s) => 2.1 + s * .7, 1, .3);
+  fin([.6, -.72, -2, -.4], -1.75, -2.75, (s) => 1.8 + s * 1.7, 2, .35);
+  fin([1, -.65, .8, -.7], -1.75, -2.05, () => 2.4, 3, .12);
+  fish.userData.move = (t) => waves.forEach(({ p, rest, ruffle, root, g }) => {
+    for (let i = 0; i < p.count; i++) { const s = rest[i * 2], k = rest[i * 2 + 1]; p.setZ(i, k * ruffle * (Math.sin(t * 3.2 - k * 2.6 + root) * .8 + Math.sin(s * 26 + t * 1.7) * .45 * k)); }
+    p.needsUpdate = true; g.computeVertexNormals();
+  });
+  fish.traverse((m) => { m.castShadow = true; }); fish.scale.setScalar(.82); return fish;
+}
+
+// ------------------------------------------------ the snail and its (example) path
+function snailBody() {
+  const g = new THREE.Group(), shell = canvasTexture(128, 128, (c, w, h) => {
+    c.fillStyle = '#5a3f1c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { c.strokeStyle = i % 2 ? '#2a1a0b' : '#a07a35'; c.lineWidth = rnd(1, 4); c.beginPath(); c.moveTo(i * 5, 0); c.lineTo(i * 5 + rnd(-6, 6), h); c.stroke(); }
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.85, 26, 18), new THREE.MeshStandardMaterial({ map: shell, roughness: .35 })); m.scale.set(1.1, .82, .95); m.position.y = .68; g.add(m);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 12), m.material); tip.position.set(-.62, 1.02, .2); g.add(tip);
+  const pale = new THREE.MeshStandardMaterial({ color: 0xb9b19a, roughness: .5 }), foot = new THREE.Mesh(new THREE.SphereGeometry(.8, 24, 12), pale); foot.scale.set(1.25, .16, .75); foot.position.y = .12; g.add(foot);
+  for (const s of [1, -1]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(.025, .05, .55, 6), pale); h.position.set(1.05, .22, s * .22); h.rotation.set(s * .4, 0, -1.2); g.add(h); }
+  g.traverse((o) => { o.castShadow = true; }); return g;
+}
+export const PLACES = {                              // where the snail is: how to say it, colour of its path
+  front: ['on the front glass', 0x5fe0b0], back: ['on the back glass', 0x9a8cff], ground: ['on the ground', 0xffc46b], cave: ['on the cave', 0xff8a5c],
+  stone: ['on the grey stone', 0xd5dde0], wood: ['on the driftwood', 0xe39a6f], filter: ['by the filter', 0x6fb6e8], side: ['on the side glass', 0xf08cc0],
+};
+// Where the real camera stands, found by matching this model with the live picture (640 x 480).
+export const CAMERA = { at: [7.27, 14.7, 50.5], turn: -.122, tilt: -.052, roll: -.007, focal: 842 };
+function eye() {
+  const { turn, tilt, roll } = CAMERA, f = V(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), -Math.cos(turn) * Math.cos(tilt)), r = V(0, 0, 0).crossVectors(f, V(0, 1, 0)).normalize(), u = V(0, 0, 0).crossVectors(r, f);
+  return { o: V(...CAMERA.at), f, r: r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)), u: u.clone().multiplyScalar(Math.cos(roll)).addScaledVector(r, -Math.sin(roll)) };
+}
+// A point in the live picture -> the first thing behind it in the tank: {p, n, place}.
+function finder(solids) {
+  const e = eye(), ray = new THREE.Raycaster(), { w, d, water } = TANK;
+  return (x, y, front) => {
+    const dir = e.f.clone().multiplyScalar(CAMERA.focal).addScaledVector(e.r, x - 320).addScaledVector(e.u, 240 - y).normalize(), at = (t) => e.o.clone().addScaledVector(dir, t);
+    const inside = (p) => { p.x = Math.max(-w / 2 + .3, Math.min(w / 2 - .3, p.x)); p.y = Math.max(ground(p.x, p.z) + .1, Math.min(water, p.y)); return p; };
+    const t0 = (d / 2 - .1 - e.o.z) / dir.z;
+    if (front) return { place: 'front', p: inside(at(t0)), n: V(0, 0, -1) };
+    ray.set(e.o, dir); const hit = ray.intersectObjects(solids, false)[0], walls = [[(-d / 2 + .1 - e.o.z) / dir.z, 'back', V(0, 0, 1)]];
+    for (const s of [-1, 1]) if (dir.x * s > 0) walls.push([(s * (w / 2 - .1) - e.o.x) / dir.x, 'side', V(-s, 0, 0)]);
+    let [t, place, n] = walls.sort((a, b) => a[0] - b[0])[0];
+    if (hit && hit.distance < t) { t = hit.distance; place = hit.object.userData.place; n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(dir) > 0) n.negate(); }
+    for (let k = Math.max(0, t0), a = at(k); k < t; k += .25, a = at(k)) if (a.y < ground(a.x, a.z)) { t = k; place = 'ground'; n = V(0, 1, 0); break; }
+    return { place, p: inside(at(t)), n };
+  };
+}
+// The real path: [seconds, x, y, 1 when it was on the front glass] -> points on the things in the tank.
+function realPath(list, find) {
+  const out = []; let far = 0; for (let i = 1; i < list.length; i++) far += Math.hypot(list[i][1] - list[i - 1][1], list[i][2] - list[i - 1][2]);
+  const step = Math.max(4, far / 700);
+  list.forEach((b, i) => {
+    const a = list[i - 1] || b, px = Math.hypot(b[1] - a[1], b[2] - a[2]), lost = b[0] - a[0] > 600 && px > 35, N = lost || !i ? 1 : Math.max(1, Math.ceil(px / step));
+    for (let k = 1; k <= N; k++) { const f = k / N; out.push({ time: a[0] + (b[0] - a[0]) * f, ...find(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, f < .5 ? a[3] : b[3]) }); }
+  });
+  for (let k = 0; k < 3; k++) for (let i = 1; i < out.length - 1; i++) if (out[i].place === out[i - 1].place && out[i].place === out[i + 1].place) out[i].n.add(out[i - 1].n).add(out[i + 1].n).normalize();
+  return out;
+}
+
+// ------------------------------------------------ put it together
+export function start(canvas, { onPlace = () => {}, still = false } = {}) {
+  const low = Math.min(innerWidth, innerHeight) < 600;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene(), bg = new THREE.Color(0x0a1c26); scene.background = bg;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), .04).texture; scene.environmentIntensity = .32;
+  const cam = new THREE.PerspectiveCamera(34, 1, 1, 400), ctl = new THREE.OrbitControls(cam, canvas);
+  Object.assign(ctl, { enableDamping: true, dampingFactor: .07, minDistance: 14, maxDistance: 150, maxPolarAngle: Math.PI * .53, enablePan: false, enableZoom: false });
+  canvas.style.touchAction = 'pan-y';                // a finger that moves up or down still scrolls the page
+  canvas.addEventListener('pointerdown', () => { ctl.enableZoom = true; }); canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ctl.enableZoom = false; });
+  ctl.target.set(0, 11.5, 0);
+
+  const lamp = new THREE.SpotLight(0xfff4e2, 4200, 90, .75, .6, 1.7); lamp.position.set(9, 45, 3); lamp.target.position.set(3, 3, 0); lamp.castShadow = true;
+  lamp.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048); lamp.shadow.bias = -.0006; lamp.shadow.normalBias = .06; lamp.shadow.camera.near = 15; lamp.shadow.camera.far = 60;
+  const fill = new THREE.DirectionalLight(0xbfdcff, .55); fill.position.set(-14, 18, 40); scene.add(lamp, lamp.target, fill, new THREE.HemisphereLight(0xcfe6ff, 0x20170f, .5));
+
+  const loader = new THREE.TextureLoader(), load = (f) => { const t = loader.load(new URL(f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const table = new THREE.Mesh(new THREE.CircleGeometry(90, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a1d18, roughness: .55 })); table.position.y = -.3; table.receiveShadow = true; scene.add(table);
+  scene.fog = new THREE.Fog(bg, 105, 200);
+
+  const sway = [], tank = box();
+  const mk = (a, b, v) => new THREE.MeshStandardMaterial({ map: leafSkin(a, b, v), roughness: .5, side: THREE.DoubleSide, emissive: 0x1c2a04, emissiveIntensity: .7 });
+  const skins = [mk('#6fae22', '#5c9a1c', '#c8e67a'), mk('#8cc22c', '#74ab22', '#e0f08c'), mk('#cba126', '#b7a82a', '#f3e08a'), mk('#4c8a22', '#437d20', '#a8d468')];
+  const big = [], small = [];
+  for (let i = 0; i < 42; i++) { const hi = i < 21, a = i * 2.4 + rnd(-.3, .3); big.push([a, hi ? rnd(.05, .38) : rnd(.35, .72), hi ? rnd(10, 13.5) : rnd(5, 9.5), rnd(5, 7.4), rnd(1.7, 2.4), rnd(.5, 1.7), hi && Math.sin(a) < .3 && i % 2 === 0 ? 2 : [0, 1, 3][i % 3]]); }
+  for (let i = 0; i < 13; i++) small.push([i * 2.4, rnd(.12, .62), rnd(4.5, 8), rnd(4, 6), rnd(1.3, 2), rnd(.5, 1.6), [3, 0, 1][i % 3]]);
+  const bigAt = V(9.4, ground(9, -3.5) + .6, -3.6), smallAt = V(-11.4, ground(-12, -5) + 4.2, -5.2);
+  scene.add(tank, gravel(low), pebbles(), cones(), driftwood(), slate(load), cave(load), filter(), extras(load), plant(bigAt, big, skins, sway), plant(smallAt, small, skins, sway),
+    roots(bigAt.clone().add(V(-2.4, .2, .6)), 34, 1.5), roots(smallAt.clone().add(V(0, -.3, .4)), 12, 1.3));
+
+  const fish = betta(); scene.add(fish);
+  const swim = new THREE.CatmullRomCurve3([[-13, 15, 3], [-6, 17.5, 5], [2, 17, 6], [9, 15.5, 6.5], [5, 11.5, 7], [-1, 10, 5], [-6, 12, 6.5], [-13, 11, 6]].map((p) => V(...p)), true);
+
+  scene.updateMatrixWorld(true);
+  const solids = []; scene.traverse((m) => { if (m.userData.place) solids.push(m); });
+  const find = finder(solids), snail = snailBody(), line = new THREE.Group(); snail.visible = false; scene.add(snail, line);
+  let path = [], at = 1, playing = 0, place = '', fresh = true;
+  const ball = new THREE.SphereGeometry(.15, 10, 8), glow = new THREE.MeshBasicMaterial();
+  function setPath(list) {
+    path = list && list.length ? realPath(list, find) : []; line.clear(); snail.visible = path.length > 0; at = 1; playing = 0; place = ''; fresh = true;
+    if (!path.length) return onPlace(null);
+    const bead = new THREE.InstancedMesh(ball, glow, path.length), o = new THREE.Object3D(), col = new THREE.Color();
+    path.forEach((q, i) => { o.position.copy(q.p).addScaledVector(q.n, .1); o.updateMatrix(); bead.setMatrixAt(i, o.matrix); bead.setColorAt(i, col.setHex(PLACES[q.place][1])); });
+    bead.frustumCulled = false; line.add(bead);
+  }
+
+  // cameras
+  const wideK = () => Math.max(.88, 1.12 / cam.aspect), VIEWS = { front: [[0, 17, 80], [0, 13, 0]], angle: [[-34, 33, 64], [0, 12, 0]], left: [[-74, 20, 9], [0, 13, 0]], right: [[72, 21, 24], [0, 13, 0]], top: [[0, 84, 22], [0, 6, -2]] };
+  const real = eye(); VIEWS.camera = [CAMERA.at, real.o.clone().addScaledVector(real.f, 42).toArray()];
+  let fly = null, follow = false;
+  const look = (name, now) => {
+    follow = name === 'snail'; if (follow) { fly = null; return; }
+    const [p, t] = VIEWS[name], to = V(...t), at = V(...p).sub(to).multiplyScalar(name === 'camera' ? Math.max(1, 1.33 / cam.aspect) : wideK()).add(to);
+    if (now || still) { cam.position.copy(at); ctl.target.copy(to); ctl.update(); fly = null; } else fly = { t: 0, a: cam.position.clone(), b: at, c: ctl.target.clone(), d: to };
+  };
+  ctl.addEventListener('start', () => { fly = null; follow = false; canvas.dispatchEvent(new Event('free')); });
+
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); scene.fog.near = 105 * wideK(); scene.fog.far = 200 * wideK(); };
+  new ResizeObserver(size).observe(canvas); size(); look('angle', true);
+
+  let clock = 0, last = 0, awake = true;
+  const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), pos = V(0, 0, 0), dir = V(0, 0, 0);
+  const placeSnail = () => {
+    if (!path.length) return;
+    const N = path.length - 1, f = at * N, i = Math.min(Math.max(0, N - 1), Math.floor(f)), A = path[i], B = path[Math.min(N, i + 1)], k = N ? f - i : 0, near = A.p.distanceTo(B.p) < 1.5, now = k < .5 ? A : B;
+    if (near) snail.position.lerpVectors(A.p, B.p, k); else snail.position.copy(now.p);
+    const n = near ? A.n.clone().lerp(B.n, k).normalize() : now.n.clone();
+    dir.set(0, 0, 0); for (let j = Math.max(1, i - 2); j <= Math.min(N, i + 3); j++) if (path[j].place === now.place && path[j - 1].place === now.place) dir.add(path[j].p).sub(path[j - 1].p);
+    dir.addScaledVector(n, -dir.dot(n)); if (dir.lengthSq() < 1e-6) dir.set(1, .3, .2).addScaledVector(n, -V(1, .3, .2).dot(n));
+    dir.normalize(); m4.makeBasis(dir, n, V(0, 0, 0).crossVectors(dir, n)); q0.setFromRotationMatrix(m4); snail.quaternion.slerp(q0, still || fresh ? 1 : .12); fresh = false;
+    if (now.place !== place || playing) { place = now.place; onPlace(PLACES[place][0], now.time, playing > 0); }
+  };
+  const frame = (dt) => {
+    clock += dt; if (playing) { at = Math.min(1, at + dt / playing); if (at === 1) { playing = 0; place = ''; } } placeSnail();
+    const u = (clock / 46) % 1; swim.getPointAt(u, pos); swim.getTangentAt(u, dir); fish.position.copy(pos); fish.position.y += Math.sin(clock * .9) * .25;
+    fish.rotation.set(0, Math.atan2(-dir.z, dir.x) + Math.sin(clock * 3.2) * .06, dir.y * .5); fish.userData.move(clock);
+    sway.forEach((s) => { s.rotation.x = Math.sin(clock * .7 * s.userData.k + s.userData.a) * .018; s.rotation.z = Math.cos(clock * .6 * s.userData.k + s.userData.a) * .02; });
+    const wp = tank.userData.water.geometry.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, .1 * Math.sin(wp.getX(i) * .8 + clock * 1.6) + .08 * Math.sin(wp.getZ(i) * 1.1 - clock * 1.3)); wp.needsUpdate = true; tank.userData.water.geometry.computeVertexNormals();
+    if (fly) { fly.t = Math.min(1, fly.t + dt / 1.1); const e = soft(fly.t); cam.position.lerpVectors(fly.a, fly.b, e); ctl.target.lerpVectors(fly.c, fly.d, e); if (fly.t === 1) fly = null; }
+    if (follow && path.length) {
+      const want = snail.position.clone().add(V(-3, 5, place === 'front' ? 17 : 16)); ctl.target.lerp(snail.position, still ? 1 : .05); cam.position.lerp(want, still ? 1 : .03);
+    }
+    ctl.update(); renderer.render(scene, cam);
+  };
+  const loop = (t) => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  return {
+    look, setPath, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
+    play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.min(26, 5 + path.length / 25); } },
+    zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
+    test: (t, s) => { at = t; clock = s; fresh = true; },
+  };
+}

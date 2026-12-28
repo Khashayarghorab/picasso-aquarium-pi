@@ -326,8 +326,8 @@ async function tankApi(request) {
   const day = picassoDay();
   const parse = (x) => { try { return JSON.parse(x) || {}; } catch { return {}; } };
   const clean = (o) => ({ cells: Array.from({ length: CELLS }, (_, i) => Number(o?.cells?.[i]) || 0), checks: Number(o?.checks) || 0 });
-  // The snail: [seconds, x, y] on a 640 x 480 picture. Shown: the last day, or at least the last place.
-  const point = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
+  // The snail: [seconds, x, y] on a 640 x 480 picture, and a 1 at the end when it was on the front glass. Shown: the last day, or at least the last place.
+  const point = (p) => Array.isArray(p) && (p.length === 3 || (p.length === 4 && p[3] === 1)) && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
   const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
   // Every day is kept by itself, for about one year. Snail: '2026-12-23' -> [[seconds, x, y], ...]. Picasso: '2026-12-23' -> { cells, checks }.
   const DAYS = 'tank:snaildays', FISH = 'tank:fishdays', TRIPS = 'tank:trips', KEEP = 366, calgary = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit' });

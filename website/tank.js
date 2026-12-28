@@ -98,6 +98,7 @@
   let run = 0, playing = false, oldPath = null;     // oldPath: an older day of the snail that is shown, or null
   function snail(list, past) {
     run++; playing = false;          // stops a path that is playing
+    show3d(list || []);
     $('snail-play').hidden = true; $('snail-time').textContent = ''; $('trail').innerHTML = ''; $('snail-me').style.display = 'none';
     if (!list || !list.length) { $('snail-say').textContent = past ? 'Nobody saw the snail on this day.' : 'Not found yet. The path starts when the snail crawls a little in front of the camera.'; return; }
     const last = list[list.length - 1], min = Math.max(0, Math.round((Date.now() / 1000 - last[0]) / 60));
@@ -128,6 +129,32 @@
       })(begin);
     };
   }
+  // The tank in 3D. It loads only when somebody scrolls to it, and rests when it is out of sight.
+  let tank3d = null, path3d = [], drawn3d = '';
+  const views = [...document.querySelectorAll('[data-view]')];
+  function show3d(list) {
+    path3d = list; const now = JSON.stringify(list);
+    $('play3d').hidden = !tank3d || list.length < 3; views.find((b) => b.dataset.view === 'snail').hidden = !list.length;
+    if (tank3d && now !== drawn3d) { drawn3d = now; tank3d.setPath(list); }
+  }
+  function where3d(place, time, moving) {
+    const at = time ? new Date(time * 1000).toLocaleTimeString('en', { timeZone: 'America/Edmonton', hour: 'numeric', minute: '2-digit' }) : '';
+    $('where3d').setAttribute('role', moving ? 'none' : 'status');
+    $('where3d').textContent = !place ? 'Drag to look around. The snail was not seen this time.' : moving ? `At ${at}, the snail was ${place}.` : `Drag to look around. The snail was last seen ${place}, at ${at}.`;
+  }
+  async function open3d() {
+    try {
+      const { start: fillTank } = await import('/tank3d.js?v=1');
+      tank3d = fillTank($('tank3d'), { onPlace: where3d, still: calm }); $('wait3d').remove(); show3d(path3d);
+    } catch (e) { $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
+  }
+  let asked3d = false;
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !asked3d) { asked3d = true; open3d(); } if (tank3d) tank3d.awake(e.isIntersecting); }, { rootMargin: '250px' }).observe($('stage3d'));
+  const mark3d = (v) => views.forEach((b) => b.setAttribute('aria-pressed', String(b === v)));
+  views.forEach((b) => b.addEventListener('click', () => { if (tank3d) { tank3d.look(b.dataset.view); mark3d(b); } }));
+  $('tank3d').addEventListener('free', () => mark3d(null));
+  $('play3d').addEventListener('click', () => tank3d && tank3d.play());
+  document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => { if (tank3d) { tank3d.zoom(Number(b.dataset.zoom)); mark3d(null); } }));
   // Two arrows to step through saved days. The first view is live: today, or the last 24 hours.
   const loaded = {};
   const oneDay = async (x) => { const d = await (await fetch('/api/tank?day=' + x)).json(); if (!d.ready) throw 0; return (loaded[x] = d); };

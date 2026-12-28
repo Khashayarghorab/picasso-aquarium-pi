@@ -68,3 +68,7 @@ sup{line-height:0;font-size:13px;margin-left:3px}sup a{text-decoration:none;padd
  .diary li{grid-template-columns:minmax(0,1fr)}.diary li>div,.diary li>img{grid-column:1}.diary time b{display:inline;font-size:44px;margin-right:10px}.diary li.same time{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.stage3d{position:relative;height:clamp(380px,62vh,680px);margin-top:28px;border-radius:6px;overflow:hidden;background:#0a1c26}.stage3d canvas{display:block;width:100%;height:100%;cursor:grab}.stage3d canvas:active{cursor:grabbing}.wait3d{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mist);pointer-events:none}
+.zoom3d{position:absolute;right:14px;bottom:14px;display:grid;gap:8px}.zoom3d button{width:44px;height:44px;border:0;border-radius:50%;background:#06222ed9;color:#eef7f5;font-size:24px;line-height:1;cursor:pointer}.zoom3d button:hover{background:#0f3d4e}
+.views3d{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 22px}.views3d button{min-height:44px;padding:0;border:0;background:none;color:var(--mist);cursor:pointer;font:inherit;font-weight:600;border-bottom:2px solid transparent}.views3d button[aria-pressed=true]{color:#fff;border-color:currentColor}.in3d .small{margin-top:22px}
