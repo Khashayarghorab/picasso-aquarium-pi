@@ -335,7 +335,7 @@ const LOOK = `.pin3d,.pin3d:hover,.pin3d:active,.pin3d:focus{position:absolute;l
 @keyframes zzz3d{0%{transform:translate(0,0) scale(.7);opacity:0}15%{opacity:1}70%{opacity:.9}100%{transform:translate(24px,-46px) scale(1.7);opacity:0}}
 @media(prefers-reduced-motion:reduce){.zzz3d i{animation:none;opacity:1}.zzz3d i:nth-child(2){transform:translate(11px,-13px) scale(1.25)}.zzz3d i:nth-child(3){transform:translate(25px,-29px) scale(1.5)}}
 .say3d{position:absolute;left:0;top:0;width:max-content;max-width:min(230px,70%);padding:8px 14px 9px;border-radius:16px 16px 16px 4px;background:#fff;color:#0a2b33;font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 4px 16px #0006;pointer-events:none}.say3d:empty{visibility:hidden}
-button.feed3d{position:absolute;left:14px;bottom:14px;z-index:2;min-height:44px;margin:0;padding:0 18px;border:0;border-radius:22px;background:#b8f3cc;color:#06272d;font:inherit;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer;pointer-events:auto;box-shadow:0 2px 10px #0005;transition:background .15s}button.feed3d:hover{background:#d3fae0}button.feed3d:disabled{background:#0b2c38e6;color:#cfe7e4;cursor:default}button.feed3d:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.feed3d{position:absolute;left:14px;bottom:14px;z-index:2;min-height:44px;margin:0;padding:0 18px;border:0;border-radius:22px;background:#b8f3cc;color:#06272d;font:inherit;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer;pointer-events:auto;box-shadow:0 2px 10px #0005;transition:background .15s}button.feed3d:hover{background:#d3fae0}button.feed3d:disabled{background:#0b2c38f2;color:#fff;cursor:default;opacity:1;filter:none}button.feed3d:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .spots3d{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
 // things: { name: { at: () => where its card points to, parts: [what you can click], moves: true, shown: () => true } }
 function clickable(canvas, cam, things) {
@@ -723,12 +723,16 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
   };
   // Dinner: small food falls on the water, and he swims up and eats it. It is pretend food: the real Picasso gets nothing.
   const PELLET = new THREE.SphereGeometry(.4, 14, 10), BROWN = new THREE.MeshStandardMaterial({ color: 0xe07a35, roughness: .7, emissive: 0x8a3a10, emissiveIntensity: .6 }), TOP = TANK.water;
-  const food = [], free = V(0, 0, 0), go3 = V(0, 0, 0), aim3 = V(0, 0, 0), dish = spots.dish; let loose = false, face = 1, home = -1, chew = 0, meals = 0, full = 0, bites = 0, nose = 0;
+  const food = [], free = V(0, 0, 0), go3 = V(0, 0, 0), aim3 = V(0, 0, 0), dish = spots.dish; let loose = false, face = 1, home = -1, chew = 0, bites = 0, nose = 0;
+  // One meal a day for each visitor. The browser remembers it, also after a refresh and on the other pages.
+  const today3 = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }); let fedOn = ''; try { fedOn = localStorage.getItem('picasso-fed') || ''; } catch {}
+  const plate = () => { const fed = fedOn === today3(); dish.disabled = fed; dish.textContent = fed ? 'He’s full. See you tomorrow!' : 'Feed Picasso'; };
+  plate();
   function feed() {
-    if (food.length || loose) return;
-    if (full > clock) return spots.say('I’m full! Bettas only need a little food.', 4);
-    if (still) return spots.say('Yum! Thank you!', 4);
-    meals++; bites = 0; dish.disabled = true; dish.textContent = 'Dinner time…';
+    if (food.length || loose || fedOn === today3()) return;
+    fedOn = today3(); try { localStorage.setItem('picasso-fed', fedOn); } catch {}
+    if (still) { spots.say('Yum! Thank you!', 4); return plate(); }
+    bites = 0; dish.disabled = true; dish.textContent = 'Dinner time…';
     if (nap > .5) spots.say('Food? I’m awake!', 2.5);
     for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(PELLET, BROWN); m.position.set(-1.5 + 6 * Math.random(), TOP + 7 + i * 5, 8 + .7 * Math.random()); m.castShadow = true; m.userData = { v: 0, wet: false, a: Math.random() * 6 }; scene.add(m); food.push(m); }
   }
@@ -749,14 +753,14 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
     const v3 = go3.length(); fish.position.copy(free); fins += dt * (1 + v3 * .06);
     if (Math.hypot(go3.x, go3.z) > Math.max(1.2, v3 * .4)) dir.copy(go3).normalize(); else dir.set(face, 0, 0);
     nose += ((m && far < 4 ? 1 : 0) - nose) * (1 - Math.exp(-dt * 6));
-    if (m && far < .45 && !chew) { scene.remove(m); food.splice(food.indexOf(m), 1); chew = food.length ? .35 : .9; bites++; if (bites === 1) spots.say('Yum!', 1.6); if (!food.length) { spots.say('Yum! Thank you!', 4); if (meals % 3 === 0) full = clock + 60; } }
-    if (!m && !food.length && home >= 0 && far < .6) { loose = false; nose = 0; round = home; swim.getTangentAt(round, pos); way = pos.dot(go3) < 0 ? -1 : 1; speed = way * Math.max(CALM, v3); dish.disabled = false; dish.textContent = 'Feed Picasso'; }
+    if (m && far < .45 && !chew) { scene.remove(m); food.splice(food.indexOf(m), 1); chew = food.length ? .35 : .9; bites++; if (bites === 1) spots.say('Yum!', 1.6); if (!food.length) { spots.say('Yum! Thank you!', 4); } }
+    if (!m && !food.length && home >= 0 && far < .6) { loose = false; nose = 0; round = home; swim.getTangentAt(round, pos); way = pos.dot(go3) < 0 ? -1 : 1; speed = way * Math.max(CALM, v3); plate(); }
   };
   const moveFish = (dt) => {
     const hungry = food.length > 0 || loose; if (food.length) fall(dt);
     lights(dt);
     drift += ((dark ? 1 : 0) - drift) * (1 - Math.exp(-dt * .25)); leaf.position.x = leafX + drift * 11.5;
-    scared = Math.max(0, scared - dt); up = Math.max(0, up - dt); wait -= dt; look4 += dt; if (look4 > 5) { look4 = 0; dark = isNight(); }
+    scared = Math.max(0, scared - dt); up = Math.max(0, up - dt); wait -= dt; look4 += dt; if (look4 > 5) { look4 = 0; dark = isNight(); if (!food.length && !loose) plate(); }
     THINGS.fish.text = dark ? 'He sleeps on his leaf bed. His light is off from 10 pm to 7 am.' : DAY;
     if (hungry) { up = Math.max(up, 3); scared = 0; } else if (dt && spots.near(fish.position) < (nap > .9 ? 3 : SHY)) {
       if (wait <= 0 && !nap) { const free = (s) => Math.min(spots.near(ahead(s * 5)), 12) + Math.min(spots.near(ahead(s * 10)), 12) + (s === way ? 1.5 : 0); way = free(1) >= free(-1) ? 1 : -1; wait = .6; }
