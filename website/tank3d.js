@@ -334,13 +334,15 @@ const LOOK = `.pin3d,.pin3d:hover,.pin3d:active,.pin3d:focus{position:absolute;l
 .zzz3d{position:absolute;left:0;top:0;pointer-events:none}.zzz3d[hidden]{display:none}.zzz3d i{position:absolute;left:0;bottom:0;font:italic 700 15px/1 Georgia,serif;color:#fff;text-shadow:0 1px 5px #04161f,0 0 2px #04161f;opacity:0;animation:zzz3d 4.5s linear infinite}.zzz3d i:nth-child(2){animation-delay:1.5s}.zzz3d i:nth-child(3){animation-delay:3s}
 @keyframes zzz3d{0%{transform:translate(0,0) scale(.7);opacity:0}15%{opacity:1}70%{opacity:.9}100%{transform:translate(24px,-46px) scale(1.7);opacity:0}}
 @media(prefers-reduced-motion:reduce){.zzz3d i{animation:none;opacity:1}.zzz3d i:nth-child(2){transform:translate(11px,-13px) scale(1.25)}.zzz3d i:nth-child(3){transform:translate(25px,-29px) scale(1.5)}}
+.say3d{position:absolute;left:0;top:0;width:max-content;max-width:min(230px,70%);padding:8px 14px 9px;border-radius:16px 16px 16px 4px;background:#fff;color:#0a2b33;font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 4px 16px #0006;pointer-events:none}.say3d:empty{visibility:hidden}
+button.feed3d{position:absolute;left:14px;bottom:14px;z-index:2;min-height:44px;margin:0;padding:0 18px;border:0;border-radius:22px;background:#b8f3cc;color:#06272d;font:inherit;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer;pointer-events:auto;box-shadow:0 2px 10px #0005;transition:background .15s}button.feed3d:hover{background:#d3fae0}button.feed3d:disabled{background:#0b2c38e6;color:#cfe7e4;cursor:default}button.feed3d:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .spots3d{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
 // things: { name: { at: () => where its card points to, parts: [what you can click], moves: true, shown: () => true } }
 function clickable(canvas, cam, things) {
   if (!document.getElementById('look3d')) { const s = document.createElement('style'); s.id = 'look3d'; s.textContent = LOOK; document.head.append(s); }
-  const el = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; }, layer = el('div', 'spots3d'), card = el('div', 'card3d'), tag = el('div', 'tag3d'), zzz = el('div', 'zzz3d'), pin = el('button', 'pin3d');
+  const el = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; }, layer = el('div', 'spots3d'), card = el('div', 'card3d'), tag = el('div', 'tag3d'), zzz = el('div', 'zzz3d'), bubble = el('div', 'say3d'), dish = el('button', 'feed3d'), pin = el('button', 'pin3d');
   const names = Object.keys(things), ray = new THREE.Raycaster(), v = V(0, 0, 0), m = new THREE.Vector2(), mouse = { on: false, x: 0, y: 0, until: 0 }, here = V(0, 0, 0); let open = '', over = '', sel = 0;
-  card.setAttribute('aria-live', 'polite'); pin.type = 'button'; pin.setAttribute('aria-label', 'Things in the tank. Use the left and right arrow keys.'); zzz.innerHTML = '<i>z</i><i>z</i><i>z</i>'; zzz.hidden = true; zzz.setAttribute('aria-hidden', 'true'); layer.append(zzz, pin, tag, card); canvas.after(layer);
+  card.setAttribute('aria-live', 'polite'); pin.type = 'button'; pin.setAttribute('aria-label', 'Things in the tank. Use the left and right arrow keys.'); zzz.innerHTML = '<i>z</i><i>z</i><i>z</i>'; zzz.hidden = true; zzz.setAttribute('aria-hidden', 'true'); dish.type = 'button'; dish.textContent = 'Feed Picasso'; bubble.setAttribute('role', 'status'); layer.append(zzz, pin, tag, bubble, card, dish); canvas.after(layer);
   const parts = [];
   for (const n of names) {                            // each thing gets its own colours, so that it can light up alone
     const t = things[n], own = new Map(); t.skins = [];
@@ -377,12 +379,17 @@ function clickable(canvas, cam, things) {
     if (over) { const tw = tag.offsetWidth, x = Math.max(6, Math.min(w - tw - 6, mouse.x - tw / 2)), y = mouse.y - 42; tag.style.transform = `translate(${x}px,${y > 4 ? y : mouse.y + 26}px)`; }
     const nap = things.fish.asleep(); if (zzz.hidden === nap) zzz.hidden = !nap;
     if (nap) { v.copy(things.fish.at()).project(cam); zzz.style.transform = `translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`; }
+    if (quiet && now > quiet) { quiet = 0; bubble.textContent = ''; }
+    if (quiet) { v.copy(things.fish.at()).project(cam); const bw = bubble.offsetWidth, bh = bubble.offsetHeight; bubble.style.transform = `translate(${Math.max(8, Math.min(w - bw - 8, (v.x + 1) / 2 * w + 10))}px,${Math.max(8, (1 - v.y) / 2 * h - bh - 14)}px)`; }
     if (!open) return;
     if (things[open].moves) here.copy(things[open].at());
     v.copy(here).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, ok = v.z < 1 && x > 0 && x < w && y > 0 && y < h && things[open].shown?.() !== false;
     pin.style.transform = `translate(${x}px,${y}px)`;
     const cw = card.offsetWidth, ch = card.offsetHeight, cx = Math.max(8, Math.min(w - cw - 8, x - cw / 2)), top = y - ch - 22; card.style.transform = `translate(${cx}px,${top > 8 ? top : Math.min(h - ch - 8, y + 22)}px)`; card.style.visibility = ok ? '' : 'hidden';
   };
+  let quiet = 0;                                      // when Picasso stops talking
+  frame.say = (text, seconds = 3) => { if (open === 'fish') show(open); bubble.textContent = text; quiet = performance.now() + seconds * 1000; };
+  frame.dish = dish;
   // How far a point is from the mouse, in centimetres. Nothing under the mouse: very far.
   frame.near = (p) => { if (!mouse.on) return 999; aim(mouse.x, mouse.y); return ray.ray.distanceToPoint(p); };
   return frame;
@@ -523,7 +530,7 @@ function aroundHoles(list, find) {
 }
 const dotSize = (q, i) => (q.place !== 'gap' ? 1 : i % 3 ? 0 : .6);       // small, few dots where nobody saw it
 // ------------------------------------------------ put it together
-export function start(canvas, { onPlace = () => {}, still = false, night = null } = {}) {
+export function start(canvas, { onPlace = () => {}, still = false, night = null, tray = null } = {}) {
   const low = Math.min(innerWidth, innerHeight) < 600;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
@@ -672,28 +679,61 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
     const mix = (a, b) => a + (b - a) * low3;
     lamp.intensity = mix(4200, 620); lamp.color.lerpColors(...LAMP, low3); fill.intensity = mix(.55, .3); fill.color.lerpColors(...FILL, low3); sky.intensity = mix(.5, .2); scene.environmentIntensity = mix(.32, .13); leaves.forEach((m) => { m.emissiveIntensity = mix(.7, .12); });
   };
+  // Dinner: small food falls on the water, and he swims up and eats it. It is pretend food: the real Picasso gets nothing.
+  const PELLET = new THREE.SphereGeometry(.4, 14, 10), BROWN = new THREE.MeshStandardMaterial({ color: 0xe07a35, roughness: .7, emissive: 0x8a3a10, emissiveIntensity: .6 }), TOP = TANK.water;
+  const food = [], free = V(0, 0, 0), go3 = V(0, 0, 0), aim3 = V(0, 0, 0), dish = spots.dish; let loose = false, face = 1, home = -1, chew = 0, meals = 0, full = 0, bites = 0, nose = 0;
+  function feed() {
+    if (food.length || loose) return;
+    if (full > clock) return spots.say('I’m full! Bettas only need a little food.', 4);
+    if (still) return spots.say('Yum! That was pretend food.', 4);
+    meals++; bites = 0; dish.disabled = true; dish.textContent = 'Dinner time…';
+    if (nap > .5) spots.say('Food? I’m awake!', 2.5);
+    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(PELLET, BROWN); m.position.set(-1.5 + 6 * Math.random(), TOP + 7 + i * 5, 8 + .7 * Math.random()); m.castShadow = true; m.userData = { v: 0, wet: false, a: Math.random() * 6 }; scene.add(m); food.push(m); }
+  }
+  dish.addEventListener('click', feed); if (tray) { dish.style.cssText = 'position:static;box-shadow:none'; tray.prepend(dish); }
+  const fall = (dt) => food.forEach((m) => {
+    if (!m.userData.wet) { m.userData.v += dt * 45; m.position.y -= m.userData.v * dt; if (m.position.y <= TOP) m.userData.wet = true; }
+    else m.position.y = TOP + .08 * Math.sin(clock * 2.2 + m.userData.a);
+  });
+  const eat = (dt) => {
+    if (!loose) { loose = true; home = -1; free.copy(fish.position); go3.copy(dir).multiplyScalar(4); face = dir.x < 0 ? -1 : 1; }
+    chew = Math.max(0, chew - dt);
+    const m = food.filter((f) => f.userData.wet).sort((a, b) => a.position.distanceToSquared(free) - b.position.distanceToSquared(free))[0];
+    if (m) { const dx = m.position.x - free.x; if (Math.abs(dx) > 2.2) face = Math.sign(dx); aim3.set(m.position.x - face * 1.5, TOP - 1.15, m.position.z); }
+    else if (food.length) aim3.set(1, TOP - 4, 7.6);
+    else if (!chew) { if (home < 0) { let d = 1e9; for (let k = 0; k < 200; k++) { const q = swim.getPointAt(k / 200, pos).distanceToSquared(free); if (q < d) { d = q; home = k / 200; } } } swim.getPointAt(home, aim3); }
+    const far = aim3.distanceTo(free), top3 = m && far < 5 ? 5 : 15;
+    if (dt) { pos.subVectors(aim3, free).multiplyScalar(Math.min(top3, far * 3.2) / (far || 1)); go3.lerp(pos, 1 - Math.exp(-dt * 5)); free.addScaledVector(go3, dt); }
+    const v3 = go3.length(); fish.position.copy(free); fins += dt * (1 + v3 * .06);
+    if (Math.hypot(go3.x, go3.z) > Math.max(1.2, v3 * .4)) dir.copy(go3).normalize(); else dir.set(face, 0, 0);
+    nose += ((m && far < 4 ? 1 : 0) - nose) * (1 - Math.exp(-dt * 6));
+    if (m && far < .45 && !chew) { scene.remove(m); food.splice(food.indexOf(m), 1); chew = food.length ? .35 : .9; bites++; if (bites === 1) spots.say('Yum!', 1.6); if (!food.length) { spots.say('Thank you! That was pretend food.', 4); if (meals % 3 === 0) full = clock + 60; } }
+    if (!m && !food.length && home >= 0 && far < .6) { loose = false; nose = 0; round = home; swim.getTangentAt(round, pos); way = pos.dot(go3) < 0 ? -1 : 1; speed = way * Math.max(CALM, v3); dish.disabled = false; dish.textContent = 'Feed Picasso'; }
+  };
   const moveFish = (dt) => {
+    const hungry = food.length > 0 || loose; if (food.length) fall(dt);
     lights(dt);
     drift += ((dark ? 1 : 0) - drift) * (1 - Math.exp(-dt * .25)); leaf.position.x = leafX + drift * 11.5;
     scared = Math.max(0, scared - dt); up = Math.max(0, up - dt); wait -= dt; look4 += dt; if (look4 > 5) { look4 = 0; dark = isNight(); }
     THINGS.fish.text = dark ? 'He sleeps on his leaf bed. His light is off from 10 pm to 7 am.' : DAY;
-    if (dt && spots.near(fish.position) < (nap > .9 ? 3 : SHY)) {
+    if (hungry) { up = Math.max(up, 3); scared = 0; } else if (dt && spots.near(fish.position) < (nap > .9 ? 3 : SHY)) {
       if (wait <= 0 && !nap) { const free = (s) => Math.min(spots.near(ahead(s * 5)), 12) + Math.min(spots.near(ahead(s * 10)), 12) + (s === way ? 1.5 : 0); way = free(1) >= free(-1) ? 1 : -1; wait = .6; }
       scared = .55; up = 7;
     }
     const sleepy = dark && !up, off = (((gate - round) % 1) + 1.5) % 1 - .5;       // off: how far the way to bed is, and on which side
     if (sleepy && !nap && !scared) way = off >= 0 ? 1 : -1;
     speed += (way * (scared ? FAST : sleepy ? 4 : CALM) - speed) * (1 - Math.exp(-dt * (scared ? 9 : 2.2)));
-    fins += dt * (nap > .97 ? .3 : 1 + Math.max(0, Math.abs(speed) - CALM) * .09);
-    if (nap || (sleepy && Math.abs(off) * LONG < .4)) {
-      const go = sleepy ? 1 : -1; if (dt) nap = Math.min(1, Math.max(0, nap + go * dt * (scared || up > 5 ? FAST : 4 * Math.min(1, .25 + (1 - nap) * 5)) / LINK));
+    if (!loose) fins += dt * (nap > .97 ? .3 : 1 + Math.max(0, Math.abs(speed) - CALM) * .09);
+    if (hungry && !nap) eat(dt);
+    else if (nap || (sleepy && Math.abs(off) * LONG < .4)) {
+      const go = sleepy ? 1 : -1; if (dt) nap = Math.min(1, Math.max(0, nap + go * dt * (scared || up > 5 ? FAST : hungry ? 14 : 4 * Math.min(1, .25 + (1 - nap) * 5)) / LINK));
       round = gate; toBed.getPointAt(nap, fish.position); toBed.getTangentAt(nap, dir).multiplyScalar(go); if (nap > .97) dir.set(-1, 0, 0);     // his head to the open side
       if (!nap) speed = way * Math.abs(speed);
     } else { round = (((round + speed * dt / LONG) % 1) + 1) % 1; fish.position.copy(ahead(0)); swim.getTangentAt(round, dir).multiplyScalar(way); }
     const lie = sleepy && nap > .97 ? 1 : 0; asleep = lie === 1 && roll > .8; roll += (lie - roll) * (1 - Math.exp(-dt * (lie ? 1.2 : 9)));
-    fish.position.y += Math.sin(clock * .9) * (.25 * (1 - nap) + .04) * (1 - roll);
+    if (!loose) fish.position.y += Math.sin(clock * .9) * (.25 * (1 - nap) + .04) * (1 - roll);
     const want = Math.atan2(-dir.z, dir.x); if (yaw === null || !dt) yaw = want; else yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (1 - Math.exp(-dt * (scared ? 14 : 6)));
-    fish.rotation.set(0, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)) * (1 - roll), dir.y * .5); if (roll > .001) fish.quaternion.slerp(LIE, Math.min(1, roll * 1.02)); fish.userData.move(fins, roll);
+    fish.rotation.set(0, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)) * (1 - roll), dir.y * .5 * (1 - nose) + nose * .5); if (roll > .001) fish.quaternion.slerp(LIE, Math.min(1, roll * 1.02)); fish.userData.move(fins, roll);
   };
   const placeSnail = () => {
     if (!path.length) return;
@@ -731,6 +771,6 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
     play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.max(8, Math.min(180, sum.at(-1) / PACE)); } },
     stop: () => { at = 1; playing = 0; place = ''; fresh = true; },
     zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
-    fish, ctl, test: (t, s) => { at = t; clock = s; round = (s / 46) % 1; fresh = true; },
+    fish, feed, food: () => food.length, ctl, test: (t, s) => { at = t; clock = s; round = (s / 46) % 1; fresh = true; },
   };
 }
