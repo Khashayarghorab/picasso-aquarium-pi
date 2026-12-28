@@ -536,14 +536,14 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   }
 
   // cameras
-  const wideK = () => Math.max(.88, 1.28 / cam.aspect), VIEWS = { front: [[0, 17, 80], [0, 13, 0]], angle: [[-39, 37.6, 76], [3.6, 7.3, 4.6]], left: [[-74, 20, 9], [0, 13, 0]], right: [[72, 21, 24], [0, 13, 0]], top: [[0, 84, 22], [0, 6, -2]] };
+  const wideK = () => Math.max(.88, 1.28 / cam.aspect), VIEWS = { front: [[0, 17, 80], [0, 13, 0]], angle: [[-54, 39, 66], [2.2, 7.4, 5]], left: [[-74, 20, 9], [0, 13, 0]], right: [[72, 21, 24], [0, 13, 0]], top: [[0, 84, 22], [0, 6, -2]] };
   const real = eye(); VIEWS.camera = [CAMERA.at, real.o.clone().addScaledVector(real.f, 42).toArray()];
   // the camera that films it all: on the table, in front of the glass
-  const { rig, fans } = buildRig(), RIG = V(7, -.3, 33); rig.position.copy(RIG); rig.rotation.y = Math.PI;      // straight in front, 23 cm from the glass
+  const { rig, fans } = buildRig(), RIG = V(0, -.3, 34); rig.position.copy(RIG); rig.rotation.y = Math.PI;      // exactly in the middle, straight in front, 24 cm from the glass
   scene.add(rig); let filming = false;      // filming: we look through this camera, so we do not see it
   const shape = (geo, parent, x, y, z) => { const b = new THREE.Mesh(geo); b.position.set(x, y, z); parent.add(b); return b; }, ball3 = (a, b, c) => new THREE.SphereGeometry(1, 16, 10).scale(a, b, c), spot = V(0, 0, 0), seen = () => rig.visible;
   // It never stands between the eye and the tank: then it is hidden.
-  const inTheWay = () => { spot.set(RIG.x, 9, RIG.z).project(cam); return cam.position.z > RIG.z && spot.z < 1 && Math.abs(spot.x) < .4; };
+  const inTheWay = () => cam.position.z > RIG.z && Math.abs(cam.position.x - RIG.x) < .6 * (cam.position.z - RIG.z);
   const spots = clickable(canvas, cam, {
     plants: { at: () => spot.copy(bigAt).add(V(-.6, 13, 3)), body: shape(ball3(6, 8.5, 4.5), scene, bigAt.x, bigAt.y + 11, bigAt.z) },
     cave: { at: () => spot.copy(CAVE).add(V(2.6, 5.2, 4)), body: shape(ball3(6.4, 9.6, 5), scene, CAVE.x, CAVE.y, CAVE.z) },
