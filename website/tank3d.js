@@ -1,6 +1,6 @@
 // A 3D model of Picasso's tank, made from photos. Units are centimetres.
 // x: left to right, y: up, z: back (-) to front (+).
-import * as THREE from './three/three.js';     // three.js 0.187, only the parts used here
+import * as THREE from './three/three.js?v=2';     // three.js 0.187, only the parts used here
 
 export const TANK = { w: 40, h: 25, d: 20, water: 23 };   // the width was measured, the rest is estimated
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -30,7 +30,7 @@ const reshape = (geo, f) => {                       // move every point of a sha
   geo.computeVertexNormals(); return geo;
 };
 
-export const ground = (x, z) => 3.3 - z * .1 + noise(x * .13, 0, z * .15) * .55 + Math.max(0, x - 8) * .03;
+export const ground = (x, z) => 3.3 - z * .1 + noise(x * .13, 0, z * .15) * .55 + Math.max(0, x - 8) * .03 + Math.max(0, -4 - x) * .08;   // deeper towards the left glass
 
 // ------------------------------------------------ things in the tank
 function gravel(low) {
@@ -57,7 +57,7 @@ function pebbles() {
     [-17.3, 6.4, 1.9, 1.3, .3, .1], [-14.9, 4.6, 2.1, 1.3, .1, .5], [-17.6, 3.6, 1.6, 1.2, -.3, .3], [-13.1, 6.7, 2.2, 1.2, .1, .1], [-15.4, 7.9, 1.4, 1.1, .6, .2],
     [-10.7, 8.2, 2, 1.1, -.3, 0], [-16, 6, 1.6, 1.2, 1, 1], [-17.8, 8.5, 1.5, .9, .2, 0], [-13.4, 8.9, 2, .7, 0, 0],
     [-4.2, 3.2, 1.8, 1.1, .2, .1], [-5.7, 5.9, 1.4, 1.1, .7, 0], [-1.6, 6.1, 2.1, 1.3, .1, 0], [-.3, 4, 1.3, 1, .4, 0],
-    [6.9, 5.4, 1.4, 1, .5, .1], [7.7, 6.9, 1.5, .9, .1, 0], [7.9, 8.7, 2, 1, -.1, 0], [10.3, 7.8, 1.5, 1, .4, 0], [12, 8.9, 2.1, .8, .1, 0], [15.3, 8.9, 1.7, .8, -.1, 0], [18, 8.6, 1.5, .9, .2, 0],
+    [4.4, 5.4, 1.4, 1, .5, .1], [5.2, 6.9, 1.5, .9, .1, 0], [5.4, 8.7, 2, 1, -.1, 0], [7.8, 7.8, 1.5, 1, .4, 0], [12, 8.9, 2.1, .8, .1, 0], [15.3, 8.9, 1.7, .8, -.1, 0], [18, 8.6, 1.5, .9, .2, 0],
   ].forEach(([x, z, a, b, turn, up], i) => {
     const s = reshape(new THREE.SphereGeometry(1, 28, 18), (v) => { v.multiplyScalar(1 + noise(v.x + i * 5, v.y, v.z) * .13); v.set(v.x * a, v.y * .72, v.z * b); });
     const m = new THREE.Mesh(s, mat[i % 4]); m.position.set(x, ground(x, z) + .3 + up, z); m.rotation.set(rnd(-.15, .15), turn, rnd(-.12, .12));
@@ -106,6 +106,7 @@ function driftwood() {
   branch([[-10.6, 3.2, 1.4], [-10.5, 5.2, .9], [-9.6, 7.1, .2], [-7.6, 7.7, 0], [-5.4, 7, .4], [-3.2, 5.4, 1], [-1.4, 4.1, 1.7]], 1.25, .62, 0);
   branch([[-9.9, 6.4, .4], [-8.6, 8, -.2], [-7.4, 8.3, -.4]], .8, .35, 9);
   branch([[-10.4, 3.9, 1.3], [-12.5, 3.9, 1.8], [-14.6, 3.7, 1.7]], .75, .4, 20);
+  g.position.set(-4.2, .33, -3.4); g.rotation.z = -.08;                     // back left corner, leaning against the rock
   return g;
 }
 
@@ -115,23 +116,23 @@ function slate(load) {
     const k = 1 + .2 * noise(v.x * 1.5 + 3, v.y * 1.5, v.z * 1.5) + .05 * noise(v.x * 6, v.y * 6, v.z * 6), m = Math.max(Math.abs(v.x), Math.abs(v.y) * 1.05, Math.abs(v.z));
     v.multiplyScalar(k * (.55 + .45 / m)).multiply(V(3.7, 3.1, 2.6)); v.x += v.y * .15;
   });
-  const m = new THREE.Mesh(geo, mat); m.position.set(-11.6, ground(-12, -5) + 1.4, -5.2); m.rotation.y = .35; m.userData.place = 'stone'; m.castShadow = m.receiveShadow = true;
+  const m = new THREE.Mesh(geo, mat); m.position.set(-14.6, ground(-15, -6) + 1.4, -6.3); m.rotation.y = .35; m.userData.place = 'stone'; m.castShadow = m.receiveShadow = true;
   return m;
 }
 
-// The cave: a hollow, lumpy stone hill with a hole in the front and one on the right.
-const CAVE = V(13.3, 3.2, 2.2);
+// The cave: a hollow, lumpy stone hill with a hole in the front, one on the right and one on the left.
+const CAVE = V(9.5, 3.2, 2.2);
 function cavePoint(d, out) {                         // d = a direction -> a point on the stone
   const ridge = Math.abs(noise(d.x * 5 + 2, d.y * 1.6, d.z * 5));
   const k = 1 + .2 * fbm(d.x * 1.8 + 4, d.y * 1.8, d.z * 1.8) + .12 * (.5 - ridge) + .045 * noise(d.x * 9, d.y * 9, d.z * 9) + .012 * noise(d.x * 26, d.y * 26, d.z * 26);
   const thin = 1.12 - .42 * Math.max(0, d.y);
-  return out.set(d.x * 4.6 * thin * k + d.y * .5, d.y * 9.6 * k, d.z * 4.6 * thin * k - d.y * .9);
+  return out.set(d.x * 6.3 * thin * k + d.y * .5, d.y * 9.6 * k, d.z * 5 * thin * k - d.y * .9);
 }
-const HOLES = [{ c: [-.35, 3.1], r: [2, 2.05], at: (v) => (v.z > 0 ? [v.x, v.y] : null) }, { c: [-.4, 2.9], r: [1.5, 2.3], at: (v) => (v.x > 0 ? [v.z, v.y] : null) }];
+const HOLES = [{ c: [-.9, 3.4], r: [2.5, 2.6], at: (v) => (v.z > 0 ? [v.x, v.y] : null) }, { c: [-.4, 2.9], r: [1.5, 2.3], at: (v) => (v.x > 0 ? [v.z, v.y] : null) }, { c: [-.1, 2.9], r: [2, 2.7], at: (v) => (v.x < 0 ? [v.z, v.y] : null) }];
 const inHole = (v, grow = 1) => HOLES.some((h) => { const q = h.at(v); return q && ((q[0] - h.c[0]) / h.r[0]) ** 2 + ((q[1] - h.c[1]) / h.r[1]) ** 2 < grow; });
 function cave(load) {
   const g = new THREE.Group(), t = load('photos/stone-cave.jpg'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(5, 3);
-  const shell = (scale, U, W) => {
+  const shell = (scale, U, W, closed) => {
     const geo = new THREE.SphereGeometry(1, U, W, 0, Math.PI * 2, 0, Math.PI * .56), p = geo.attributes.position, col = [], v = V(0, 0, 0), d = V(0, 0, 0), keep = [], c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       d.fromBufferAttribute(p, i).normalize(); cavePoint(d, v).multiplyScalar(scale); p.setXYZ(i, v.x, v.y, v.z);
@@ -142,25 +143,29 @@ function cave(load) {
     const ix = geo.index.array, a = V(0, 0, 0);
     for (let i = 0; i < ix.length; i += 3) {
       v.set(0, 0, 0); for (let j = 0; j < 3; j++) v.add(a.fromBufferAttribute(p, ix[i + j])); v.divideScalar(3 * scale);
-      if (!inHole(v)) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+      if (closed || !inHole(v, .9)) keep.push(ix[i], ix[i + 1], ix[i + 2]);
     }
     geo.setIndex(keep); geo.computeVertexNormals(); return geo;
   };
-  const stone = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2, vertexColors: true, roughness: .95 });
+  const stone = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2, vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   const out = new THREE.Mesh(shell(1, 220, 120), stone); out.castShadow = out.receiveShadow = true; g.add(out);
   g.add(new THREE.Mesh(shell(.86, 90, 50), new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1, side: THREE.DoubleSide })));
   const simple = new THREE.Mesh(shell(1, 60, 34)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
+  const inner = new THREE.Mesh(shell(.84, 40, 24, true)); inner.visible = false; inner.userData.place = 'cave'; g.add(inner);     // it can sit inside the cave too
   // a thick stone edge around each hole
   const find = (h, a, b, grow) => {                  // walk to the stone surface at this place of the hole's edge
-    const u = h.c[0] + Math.cos(a) * h.r[0] * grow, y = Math.max(-.6, h.c[1] + Math.sin(a) * h.r[1] * grow), v = V(0, 0, 0), d = V(0, 0, 0); let far = 5;
-    for (let i = 0; i < 14; i++) { b ? d.set(far, y, u) : d.set(u, y, far); const L = d.length(); cavePoint(d.normalize(), v); far *= .4 + .6 * v.length() / L; }
-    return b ? V(far, y, u) : V(u, y, far);
+    const u = h.c[0] + Math.cos(a) * h.r[0] * grow, y = Math.max(-.6, h.c[1] + Math.sin(a) * h.r[1] * grow), v = V(0, 0, 0), d = V(0, 0, 0); let s = u / 6, q = y / 9.6;
+    for (let i = 0; i < 40; i++) {
+      const out = Math.sqrt(Math.max(.02, 1 - s * s - q * q)); b ? d.set(b === 2 ? -out : out, q, s) : d.set(s, q, out); cavePoint(d.normalize(), v);
+      s += (u - (b ? v.z : v.x)) / 6.3 * .6; q += (y - v.y) / 9.6 * .6;
+    }
+    return v;
   };
   HOLES.forEach((h, b) => {
     const pts = []; for (let i = 0; i < 40; i++) pts.push(find(h, i / 40 * Math.PI * 2, b, 1.04).multiplyScalar(.965));
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, .42, 14, true); geo.computeVertexNormals();
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, .64, 14, true); geo.computeVertexNormals();
     const n = geo.attributes.normal, p = geo.attributes.position, col = [];
-    for (let i = 0; i < p.count; i++) { const k = .55 * noise(p.getX(i) * .9 + 3, p.getY(i) * .9, p.getZ(i) * .9) + .12 * noise(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); col.push(.86, .84, .72); }
+    for (let i = 0; i < p.count; i++) { const k = .24 * noise(p.getX(i) * .9 + 3, p.getY(i) * .9, p.getZ(i) * .9) + .12 * noise(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); col.push(.86, .84, .72); }
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i) * .16);
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, stone); m.castShadow = true; g.add(m);
@@ -225,9 +230,9 @@ function extras(load) {
   th.position.set(-18.9, 16.4, 6.4); th.rotation.z = .04; g.add(th);
   // leaf hammock: suction cup on the left glass, plastic leaf
   const cup = new THREE.Mesh(new THREE.SphereGeometry(1.7, 24, 14, 0, 6.3, 0, 1.5), new THREE.MeshStandardMaterial({ color: 0xe4dfc4, roughness: .5, side: THREE.DoubleSide }));
-  cup.rotation.z = -Math.PI / 2; cup.scale.y = .7; cup.position.set(-19.8, 20.2, -1); g.add(cup);
+  cup.rotation.z = -Math.PI / 2; cup.scale.y = .7; cup.position.set(-19.8, 20.2, -4.5); g.add(cup);
   const bed = new THREE.Mesh(leafShape(9.5, 3.8, .25, .05), new THREE.MeshStandardMaterial({ map: leafSkin('#2f6a2c', '#2a7a34', '#8fc97a'), roughness: .55, side: THREE.DoubleSide }));
-  bed.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); bed.position.set(-18.4, 20.6, -1); bed.castShadow = true; g.add(bed);
+  bed.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ'); bed.position.set(-18.4, 20.6, -4.5); bed.castShadow = true; g.add(bed);
   // the big dry catappa leaf that floats
   const dry = new THREE.Mesh(leafShape(13.5, 8.6, .1, .3), new THREE.MeshStandardMaterial({ map: leafSkin('#7a4420', '#5a2f14', '#2c1507'), roughness: .8, side: THREE.DoubleSide }));
   dry.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 + .12, 'YXZ'); dry.position.set(-19, 22.75, 3.2); dry.castShadow = true; g.add(dry);
@@ -312,10 +317,17 @@ function snailBody() {
 }
 export const PLACES = {                              // where the snail is: how to say it, colour of its path
   front: ['on the front glass', 0x5fe0b0], back: ['on the back glass', 0x9a8cff], ground: ['on the ground', 0xffc46b], cave: ['on the cave', 0xff8a5c],
-  stone: ['on the grey stone', 0xd5dde0], wood: ['on the driftwood', 0xe39a6f], filter: ['by the filter', 0x6fb6e8], side: ['on the side glass', 0xf08cc0],
+  stone: ['on the grey stone', 0xd5dde0], wood: ['on the driftwood', 0xe39a6f], filter: ['by the filter', 0x6fb6e8], side: ['on the side glass', 0xf08cc0], gap: ['on its way to the next place', 0x9fb4b8],
 };
 // Where the real camera stands, found by matching this model with the live picture (640 x 480).
-export const CAMERA = { at: [7.27, 14.7, 50.5], turn: -.122, tilt: -.052, roll: -.007, focal: 842 };
+export const CAMERA = { at: [10.92, 13.69, 61.90], turn: -0.1906, tilt: -0.0271, roll: 0, focal: 1108 };
+// The model was corrected by eye, so it is not exactly like the picture. Same place in both: x, y in the picture, and how far away it is in the model.
+const MATCH = [[527, 240, 2, -35], [528, 357, -43, -4], [494, 357, -46, -4], [566, 357, -44, -4], [528, 322, -43, -7], [528, 392, -43, 0], [462, 300, -64, 18], [447, 395, -85, 3], [598, 300, 25, 11], [630, 385, 23, 10], [515, 415, 17, 20], [273, 368, -12, 2], [172, 320, -14, -46], [125, 355, -17, 5], [248, 392, 34, -4], [250, 417, 35, -3], [190, 407, 23, 5], [415, 425, -5, 10], [330, 356, 4, -6], [85, 345, 1, -6], [63, 66, 23, -18], [440, 90, -7, 23], [145, 310, -8, -42], [170, 150, -33, -37], [560, 60, 124, -6]];
+function toModel(x, y) {
+  let W = 0, dx = 0, dy = 0;
+  for (const [u, v, a, b] of MATCH) { const w = 1 / ((x - u) ** 2 + (y - v) ** 2 + 60) ** 1.4; W += w; dx += a * w; dy += b * w; }
+  return [x + dx / W, y + dy / W];
+}
 function eye() {
   const { turn, tilt, roll } = CAMERA, f = V(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), -Math.cos(turn) * Math.cos(tilt)), r = V(0, 0, 0).crossVectors(f, V(0, 1, 0)).normalize(), u = V(0, 0, 0).crossVectors(r, f);
   return { o: V(...CAMERA.at), f, r: r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)), u: u.clone().multiplyScalar(Math.cos(roll)).addScaledVector(r, -Math.sin(roll)) };
@@ -323,7 +335,8 @@ function eye() {
 // A point in the live picture -> the first thing behind it in the tank: {p, n, place}.
 function finder(solids) {
   const e = eye(), ray = new THREE.Raycaster(), { w, d, water } = TANK;
-  return (x, y, front) => {
+  return (px, py, front) => {
+    const [x, y] = toModel(px, py);
     const dir = e.f.clone().multiplyScalar(CAMERA.focal).addScaledVector(e.r, x - 320).addScaledVector(e.u, 240 - y).normalize(), at = (t) => e.o.clone().addScaledVector(dir, t);
     const inside = (p) => { p.x = Math.max(-w / 2 + .3, Math.min(w / 2 - .3, p.x)); p.y = Math.max(ground(p.x, p.z) + .1, Math.min(water, p.y)); return p; };
     const t0 = (d / 2 - .1 - e.o.z) / dir.z;
@@ -341,13 +354,27 @@ function realPath(list, find) {
   const out = []; let far = 0; for (let i = 1; i < list.length; i++) far += Math.hypot(list[i][1] - list[i - 1][1], list[i][2] - list[i - 1][2]);
   const step = Math.max(4, far / 700);
   list.forEach((b, i) => {
-    const a = list[i - 1] || b, px = Math.hypot(b[1] - a[1], b[2] - a[2]), lost = b[0] - a[0] > 600 && px > 35, N = lost || !i ? 1 : Math.max(1, Math.ceil(px / step));
-    for (let k = 1; k <= N; k++) { const f = k / N; out.push({ time: a[0] + (b[0] - a[0]) * f, ...find(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, f < .5 ? a[3] : b[3]) }); }
+    const a = list[i - 1] || b, px = Math.hypot(b[1] - a[1], b[2] - a[2]), lost = b[0] - a[0] > 600 && px > 35, N = !i ? 1 : Math.max(1, Math.ceil(px / step));
+    for (let k = 1; k <= N; k++) { const f = k / N, q = { time: a[0] + (b[0] - a[0]) * f, ...find(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, f < .5 ? a[3] : b[3]) }; if (lost && k < N) q.place = 'gap'; out.push(q); }
   });
   for (let k = 0; k < 3; k++) for (let i = 1; i < out.length - 1; i++) if (out[i].place === out[i - 1].place && out[i].place === out[i + 1].place) out[i].n.add(out[i - 1].n).add(out[i + 1].n).normalize();
-  return out;
+  return noJumps(out);
 }
 
+// No jumps: when two points are far apart, go straight from one to the next.
+function noJumps(list) {
+  const out = [];
+  list.forEach((b, i) => {
+    const a = list[i - 1], far = a ? a.p.distanceTo(b.p) : 0;
+    for (let k = 1, N = far > .9 ? Math.ceil(far / .4) : 0; k < N; k++) {
+      const f = k / N, n = a.n.clone().lerp(b.n, soft(f)); if (n.lengthSq() < .05) n.y += .5;
+      out.push({ place: far > 3 ? 'gap' : f < .5 ? a.place : b.place, time: a.time + (b.time - a.time) * f, p: a.p.clone().lerp(b.p, f), n: n.normalize() });
+    }
+    out.push(b);
+  });
+  return out;
+}
+const dotSize = (q, i) => (q.place !== 'gap' ? 1 : i % 3 ? 0 : .6);       // small, few dots where nobody saw it
 // ------------------------------------------------ put it together
 export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const low = Math.min(innerWidth, innerHeight) < 600;
@@ -376,7 +403,8 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const big = [], small = [];
   for (let i = 0; i < 42; i++) { const hi = i < 21, a = i * 2.4 + rnd(-.3, .3); big.push([a, hi ? rnd(.05, .38) : rnd(.35, .72), hi ? rnd(10, 13.5) : rnd(5, 9.5), rnd(5, 7.4), rnd(1.7, 2.4), rnd(.5, 1.7), hi && Math.sin(a) < .3 && i % 2 === 0 ? 2 : [0, 1, 3][i % 3]]); }
   for (let i = 0; i < 13; i++) small.push([i * 2.4, rnd(.12, .62), rnd(4.5, 8), rnd(4, 6), rnd(1.3, 2), rnd(.5, 1.6), [3, 0, 1][i % 3]]);
-  const bigAt = V(9.4, ground(9, -3.5) + .6, -3.6), smallAt = V(-11.4, ground(-12, -5) + 4.2, -5.2);
+  const bigAt = V(6.9, ground(6.5, -3.5) + .6, -3.6), smallAt = V(-14.4, ground(-15, -6) + 4.2, -6.3);
+  small.forEach((s) => { if (Math.sin(s[0]) < -.2 || Math.cos(s[0]) < -.2) { s[1] *= .25; s[5] = .3; } });   // leaves near the glass stand up straight
   scene.add(tank, gravel(low), pebbles(), cones(), driftwood(), slate(load), cave(load), filter(), extras(load), plant(bigAt, big, skins, sway), plant(smallAt, small, skins, sway),
     roots(bigAt.clone().add(V(-2.4, .2, .6)), 34, 1.5), roots(smallAt.clone().add(V(0, -.3, .4)), 12, 1.3));
 
@@ -392,7 +420,7 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
     path = list && list.length ? realPath(list, find) : []; line.clear(); snail.visible = path.length > 0; at = 1; playing = 0; place = ''; fresh = true;
     if (!path.length) return onPlace(null);
     const bead = new THREE.InstancedMesh(ball, glow, path.length), o = new THREE.Object3D(), col = new THREE.Color();
-    path.forEach((q, i) => { o.position.copy(q.p).addScaledVector(q.n, .1); o.updateMatrix(); bead.setMatrixAt(i, o.matrix); bead.setColorAt(i, col.setHex(PLACES[q.place][1])); });
+    path.forEach((q, i) => { o.position.copy(q.p).addScaledVector(q.n, .1); o.scale.setScalar(dotSize(q, i)); o.updateMatrix(); bead.setMatrixAt(i, o.matrix); bead.setColorAt(i, col.setHex(PLACES[q.place][1])); });
     bead.frustumCulled = false; line.add(bead);
   }
 
@@ -401,9 +429,10 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const real = eye(); VIEWS.camera = [CAMERA.at, real.o.clone().addScaledVector(real.f, 42).toArray()];
   let fly = null, follow = false;
   const look = (name, now) => {
+    const fov = name === 'camera' ? 2 * Math.atan(240 / CAMERA.focal) * 180 / Math.PI : 34;
     follow = name === 'snail'; if (follow) { fly = null; return; }
     const [p, t] = VIEWS[name], to = V(...t), at = V(...p).sub(to).multiplyScalar(name === 'camera' ? Math.max(1, 1.33 / cam.aspect) : wideK()).add(to);
-    if (now || still) { cam.position.copy(at); ctl.target.copy(to); ctl.update(); fly = null; } else fly = { t: 0, a: cam.position.clone(), b: at, c: ctl.target.clone(), d: to };
+    if (now || still) { cam.position.copy(at); ctl.target.copy(to); cam.fov = fov; cam.updateProjectionMatrix(); ctl.update(); fly = null; } else fly = { t: 0, a: cam.position.clone(), b: at, c: ctl.target.clone(), d: to, e: cam.fov, f: fov };
   };
   ctl.addEventListener('start', () => { fly = null; follow = false; canvas.dispatchEvent(new Event('free')); });
 
@@ -428,7 +457,7 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
     fish.rotation.set(0, Math.atan2(-dir.z, dir.x) + Math.sin(clock * 3.2) * .06, dir.y * .5); fish.userData.move(clock);
     sway.forEach((s) => { s.rotation.x = Math.sin(clock * .7 * s.userData.k + s.userData.a) * .018; s.rotation.z = Math.cos(clock * .6 * s.userData.k + s.userData.a) * .02; });
     const wp = tank.userData.water.geometry.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, .1 * Math.sin(wp.getX(i) * .8 + clock * 1.6) + .08 * Math.sin(wp.getZ(i) * 1.1 - clock * 1.3)); wp.needsUpdate = true; tank.userData.water.geometry.computeVertexNormals();
-    if (fly) { fly.t = Math.min(1, fly.t + dt / 1.1); const e = soft(fly.t); cam.position.lerpVectors(fly.a, fly.b, e); ctl.target.lerpVectors(fly.c, fly.d, e); if (fly.t === 1) fly = null; }
+    if (fly) { fly.t = Math.min(1, fly.t + dt / 1.1); const e = soft(fly.t); cam.position.lerpVectors(fly.a, fly.b, e); ctl.target.lerpVectors(fly.c, fly.d, e); cam.fov = fly.e + (fly.f - fly.e) * e; cam.updateProjectionMatrix(); if (fly.t === 1) fly = null; }
     if (follow && path.length) {
       const want = snail.position.clone().add(V(-3, 5, place === 'front' ? 17 : 16)); ctl.target.lerp(snail.position, still ? 1 : .05); cam.position.lerp(want, still ? 1 : .03);
     }

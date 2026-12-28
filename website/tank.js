@@ -117,11 +117,13 @@
     const idle = () => { label.textContent = `From ${clock(list[0][0])} to ${clock(last[0])}, Calgary time.`; btn.textContent = 'Play its path'; };
     btn.hidden = false; idle();
     btn.onclick = () => {
+      // Move by distance, not by point: then a far point is reached in a straight, calm line and not in a jump.
+      const sum = [0]; list.slice(1).forEach((p, j) => sum.push(sum[j] + Math.max(3, Math.hypot(p[1] - list[j][1], p[2] - list[j][2]))));
       const id = ++run, ms = calm ? 0 : Math.min(12000, 2500 + list.length * 120), begin = performance.now();
       btn.textContent = 'Play again'; playing = true;
       (function step(now) {
         if (id !== run) return;
-        const f = ms ? Math.min(1, Math.max(0, now - begin) / ms) : 1, at = f * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at)), k = at - i, p = list[i], q = list[i + 1];
+        const f = ms ? Math.min(1, Math.max(0, now - begin) / ms) : 1, at = f * sum[sum.length - 1], i = Math.max(0, Math.min(list.length - 2, sum.findIndex((v) => v > at) < 0 ? list.length - 2 : sum.findIndex((v) => v > at) - 1)), k = (at - sum[i]) / (sum[i + 1] - sum[i]), p = list[i], q = list[i + 1];
         put(p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k);
         lines.forEach((l, j) => { l.style.visibility = j < i || f === 1 ? '' : 'hidden'; });
         label.textContent = clock(p[0] + (q[0] - p[0]) * k);
@@ -144,7 +146,7 @@
   }
   async function open3d() {
     try {
-      const { start: fillTank } = await import('/tank3d.js?v=1');
+      const { start: fillTank } = await import('/tank3d.js?v=2');
       tank3d = fillTank($('tank3d'), { onPlace: where3d, still: calm }); $('wait3d').remove(); show3d(path3d);
     } catch (e) { $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
   }

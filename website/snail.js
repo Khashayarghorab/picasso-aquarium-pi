@@ -29,9 +29,11 @@
   btn.addEventListener('click', () => {
     if (playing) return;
     playing = true;
+    // Move by distance, not by point: then a far point is reached in a straight, calm line and not in a jump.
+    const sum = [0]; list.slice(1).forEach((p, j) => sum.push(sum[j] + Math.max(3, Math.hypot(p[1] - list[j][1], p[2] - list[j][2]))));
     const lines = [...line.children], ms = calm ? 0 : Math.min(12000, 2500 + list.length * 100), begin = performance.now();
     (function step(t) {
-      const f = ms ? Math.min(1, Math.max(0, t - begin) / ms) : 1, at = f * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at)), k = at - i, p = list[i], q = list[i + 1];
+      const f = ms ? Math.min(1, Math.max(0, t - begin) / ms) : 1, at = f * sum[sum.length - 1], next = sum.findIndex((v) => v > at), i = next < 0 ? list.length - 2 : next - 1, k = (at - sum[i]) / (sum[i + 1] - sum[i]), p = list[i], q = list[i + 1];
       put(p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k);
       lines.forEach((l, j) => { l.style.visibility = j < i || f === 1 ? '' : 'hidden'; });
       where.textContent = 'At ' + clock(p[0] + (q[0] - p[0]) * k);
