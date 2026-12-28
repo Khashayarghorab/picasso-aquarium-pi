@@ -1,6 +1,6 @@
 // A 3D model of the fish camera: Raspberry Pi 4, cooler, camera and arm. Made from photos. Units are centimetres.
 // z: forward (where the camera looks), y: up, x: to the side of the pins.
-import * as THREE from './three/three.js?v=3';
+import * as THREE from './three/three.js?v=4';
 const { RoundedBoxGeometry, mergeGeometries } = THREE;
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

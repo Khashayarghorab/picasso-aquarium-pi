@@ -1,7 +1,7 @@
 // A 3D model of Picasso's tank, made from photos. Units are centimetres.
 // x: left to right, y: up, z: back (-) to front (+).
-import * as THREE from './three/three.js?v=3';     // three.js 0.187, only the parts used here
-import { buildRig } from './rig3d.js?v=2';
+import * as THREE from './three/three.js?v=4';     // three.js 0.187, only the parts used here
+import { buildRig, EYE } from './rig3d.js?v=3';
 
 export const TANK = { w: 40, h: 25, d: 20, water: 23 };   // the width was measured, the rest is estimated
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -306,47 +306,80 @@ function betta() {
 }
 
 // ------------------------------------------------ things to click
-// Change the words, the names of friends and the temperature here. pin: true shows a small round point.
+// Change the words, the names of friends and the temperature here. tag: the short name beside the mouse, when it is not the same as the name.
 export const THINGS = {
-  plants: { pin: true, name: 'Live plants', from: 'A gift from Sara', text: 'More leaves for Picasso to lie on.' },
-  cave: { pin: true, name: 'The cave', from: 'A gift from someone kind', text: 'Picasso’s place to hide.' },
-  stand: { pin: true, name: 'The camera stand', from: 'A gift from Luna', text: 'It holds the camera still, all day.' },
-  water: { pin: true, name: '76 °F (24 °C)', text: 'The water is just right for a betta.' },
-  camera: { name: 'The fish camera', text: 'A Raspberry Pi films the tank, and looks for Picasso and the snail.' },
-  fish: { name: 'Picasso', text: 'A betta fish, about 2 years old.' },
+  plants: { name: 'Live plants', from: 'A gift from Sara', text: 'More leaves for Picasso to lie on.' },
+  cave: { name: 'The cave', from: 'A gift from someone kind', text: 'Picasso’s place to hide.' },
+  stand: { name: 'The camera stand', from: 'A gift from Luna', text: 'It holds the camera still, all day.' },
+  water: { tag: 'Thermometer', name: '76 °F (24 °C)', text: 'The water is just right for a betta.' },
+  fish: { name: 'Picasso', text: 'A betta fish, about 2 years old. He is shy, so he swims away from you.' },
   snail: { name: 'The snail', text: 'Picasso’s slow neighbour.' },
+  small: { name: 'The small plants', text: 'They grow behind the grey stone.' },
+  stone: { name: 'The grey stone', text: 'It stands in the left corner, in front of the small plants.' },
+  wood: { name: 'The driftwood', text: 'A piece of real wood, on the left side of the tank.' },
+  pebbles: { name: 'The dark stones', text: 'Smooth stones, so they do not hurt his long fins.' },
+  cones: { name: 'The little cones', text: 'Two small tree cones. They lie on the ground, like in nature.' },
+  dry: { name: 'The big dry leaf', text: 'It floats on the water and gives Picasso some shade.' },
+  bed: { name: 'The leaf bed', text: 'A place to rest, close to the top. Bettas like that.' },
+  filter: { name: 'The filter', text: 'It keeps the water clean.' },
+  gravel: { name: 'The ground', text: 'Small dark grains. The snail likes to crawl here.' },
+  glass: { name: 'The tank', text: '5 gallons, and 40 cm wide.' },
+  camera: { name: 'The camera', text: 'It films Picasso live, all day.' },
+  pi: { name: 'The Raspberry Pi', text: 'A small computer. It sends the live video, and looks for Picasso and the snail.' },
 };
-const LOOK = `.pin3d{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;min-height:0}
-.pin3d::after{content:"";position:absolute;inset:17px;border-radius:50%;background:#fff;border:2px solid #0f7d72;box-shadow:0 0 0 1.5px #ffffff80,0 1px 5px #0008;transition:transform .15s}.pin3d,.pin3d:hover,.pin3d:active,.pin3d:focus{background:none!important;border:0!important;box-shadow:none!important;filter:none!important;opacity:1!important}.pin3d:hover::after{transform:scale(1.2)}.pin3d:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:50%}
-.card3d{position:absolute;left:0;top:0;width:max-content;max-width:min(250px,80%);padding:12px 16px 13px;border-radius:14px;background:#fff;color:#0a2b33;font-size:15px;line-height:1.4;box-shadow:0 8px 26px #0007;pointer-events:none}.card3d b{display:block;font-size:17px;line-height:1.25}.card3d i{display:block;font-style:normal;font-weight:600;color:#0b6f63}.card3d:empty{display:none}
+const LOOK = `.pin3d,.pin3d:hover,.pin3d:active,.pin3d:focus{position:absolute;left:0;top:0;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0!important;border-radius:50%;background:none!important;box-shadow:none!important;opacity:0;pointer-events:none}.pin3d:focus-visible{opacity:1;outline:3px solid #fff;outline-offset:-6px}
+.card3d,.tag3d{position:absolute;left:0;top:0;width:max-content;background:#fff;color:#0a2b33;pointer-events:none}.card3d{max-width:min(250px,80%);padding:12px 16px 13px;border-radius:14px;font-size:15px;line-height:1.4;box-shadow:0 8px 26px #0007}.card3d b{display:block;font-size:17px;line-height:1.25}.card3d i{display:block;font-style:normal;font-weight:600;color:#0b6f63}.card3d:empty,.tag3d:empty{display:none}
+.tag3d{padding:5px 11px 6px;border-radius:9px;font-size:14px;font-weight:600;line-height:1.3;box-shadow:0 3px 12px #0006}
 .spots3d{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
-// things: { name: { at: () => where its point is, body: a simple shape around it, shown: () => true } }
+// things: { name: { at: () => where its card points to, parts: [what you can click], moves: true, shown: () => true } }
 function clickable(canvas, cam, things) {
   if (!document.getElementById('look3d')) { const s = document.createElement('style'); s.id = 'look3d'; s.textContent = LOOK; document.head.append(s); }
-  const layer = document.createElement('div'), card = document.createElement('div'), pins = {}, ray = new THREE.Raycaster(), v = V(0, 0, 0), m = new THREE.Vector2(); let open = '';
-  layer.className = 'spots3d'; card.className = 'card3d'; card.setAttribute('aria-live', 'polite'); canvas.after(layer);
-  const show = (n) => {
+  const el = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; }, layer = el('div', 'spots3d'), card = el('div', 'card3d'), tag = el('div', 'tag3d'), pin = el('button', 'pin3d');
+  const names = Object.keys(things), ray = new THREE.Raycaster(), v = V(0, 0, 0), m = new THREE.Vector2(), mouse = { on: false, x: 0, y: 0, until: 0 }, here = V(0, 0, 0); let open = '', over = '', sel = 0;
+  card.setAttribute('aria-live', 'polite'); pin.type = 'button'; pin.setAttribute('aria-label', 'Things in the tank. Use the left and right arrow keys.'); layer.append(pin, tag, card); canvas.after(layer);
+  const parts = [];
+  for (const n of names) {                            // each thing gets its own colours, so that it can light up alone
+    const t = things[n], own = new Map(); t.skins = [];
+    t.parts.forEach((p) => p.traverse((o) => {
+      if (!o.isMesh) return; o.userData.thing = n; parts.push(o); if (!o.visible || !o.material.emissive) return;
+      if (!own.has(o.material)) { const c = o.material.clone(); own.set(o.material, c); t.skins.push([c, c.emissive.clone()]); } o.material = own.get(o.material);
+    }));
+  }
+  const light = (n, on) => { if (n) things[n].skins.forEach(([c, e]) => { c.emissive.copy(e); if (on) { const k = .075 / (c.emissiveIntensity || 1); c.emissive.r += k * .8; c.emissive.g += k; c.emissive.b += k * .95; } }); };
+  const show = (n, p) => {
     open = n === open ? '' : n; card.textContent = ''; if (!open) return;
-    const t = THINGS[n]; [['b', t.name], ['i', t.from], ['span', t.text]].forEach(([tag, x]) => { if (x) { const e = document.createElement(tag); e.textContent = x; card.append(e); } });
+    const t = THINGS[n]; here.copy(!things[n].moves && p || things[n].at()); sel = names.indexOf(n);
+    [['b', t.name], ['i', t.from], ['span', t.text]].forEach(([k, x]) => { if (x) { const e = document.createElement(k); e.textContent = x; card.append(e); } });
   };
-  for (const n in things) if (THINGS[n].pin) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pin3d'; b.setAttribute('aria-label', n === 'water' ? 'Water temperature' : THINGS[n].name); b.addEventListener('click', () => show(n)); layer.append(b); pins[n] = b; }
-  layer.append(card);
-  const bodies = Object.entries(things).map(([n, t]) => { t.body.visible = false; t.body.userData.thing = n; return t.body; });
-  const under = (e) => { const r = canvas.getBoundingClientRect(); m.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(m, cam); const h = ray.intersectObjects(bodies.filter((b) => things[b.userData.thing].shown?.() !== false), false)[0]; return h ? h.object.userData.thing : ''; };
+  const hover = (n) => { if (n !== over) { light(over, false); over = n; light(over, true); canvas.style.cursor = n ? 'pointer' : ''; } tag.textContent = n && n !== open ? THINGS[n].tag || THINGS[n].name : ''; };
+  const aim = (x, y) => { const w = canvas.clientWidth, h = canvas.clientHeight; m.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(m, cam); };
+  const hit = (x, y) => { aim(x, y); return ray.intersectObjects(parts.filter((b) => things[b.userData.thing].shown?.() !== false), false)[0]; };
+  const place = (e) => { const r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; };
   let down = null, next = 0;
-  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; });
-  canvas.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && performance.now() - down[2] < 500) { const n = under(e); if (n || open) show(n || open); } down = null; });
-  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons || performance.now() < next) return; next = performance.now() + 60; canvas.style.cursor = under(e) ? 'pointer' : ''; });
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; place(e); if (e.pointerType !== 'mouse') { mouse.on = true; mouse.until = performance.now() + 500; } hover(''); });
+  canvas.addEventListener('pointerup', (e) => {
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && performance.now() - down[2] < 500) { place(e); const h = hit(mouse.x, mouse.y), n = h ? h.object.userData.thing : ''; if (n || open) show(n || open, h?.point); }
+    down = null;
+  });
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (e.buttons) { mouse.on = false; hover(''); return; } place(e); mouse.on = true; mouse.until = 0; next = Math.min(next, performance.now()); });
+  canvas.addEventListener('pointerleave', () => { mouse.on = false; hover(''); });
+  pin.addEventListener('click', () => show(names[sel]));
+  pin.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); do sel = (sel + d + names.length) % names.length; while (things[names[sel]].shown?.() === false); open = ''; show(names[sel]); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) show(open); });
-  return () => {                                      // every frame: keep the points and the card beside their things
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    for (const n in things) {
-      const pin = pins[n]; if (!pin && n !== open) continue;
-      v.copy(things[n].at()).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, ok = v.z < 1 && x > 8 && x < w - 8 && y > 8 && y < h - 8 && things[n].shown?.() !== false;
-      if (pin) { pin.style.transform = `translate(${x}px,${y}px)`; pin.style.display = ok ? '' : 'none'; }
-      if (n === open) { const cw = card.offsetWidth, ch = card.offsetHeight, cx = Math.max(8, Math.min(w - cw - 8, x - cw / 2)), top = y - ch - 22; card.style.transform = `translate(${cx}px,${top > 8 ? top : Math.min(h - ch - 8, y + 22)}px)`; card.style.visibility = ok ? '' : 'hidden'; }
-    }
+  const frame = () => {                               // every frame: keep the card beside its thing, and the name beside the mouse
+    const w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now();
+    if (mouse.on && mouse.until && now > mouse.until) mouse.on = false;
+    if (mouse.on && !mouse.until && now > next) { next = now + 80; const o = hit(mouse.x, mouse.y); hover(o ? o.object.userData.thing : ''); }
+    if (over) { const tw = tag.offsetWidth, x = Math.max(6, Math.min(w - tw - 6, mouse.x - tw / 2)), y = mouse.y - 42; tag.style.transform = `translate(${x}px,${y > 4 ? y : mouse.y + 26}px)`; }
+    if (!open) return;
+    if (things[open].moves) here.copy(things[open].at());
+    v.copy(here).project(cam); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, ok = v.z < 1 && x > 0 && x < w && y > 0 && y < h && things[open].shown?.() !== false;
+    pin.style.transform = `translate(${x}px,${y}px)`;
+    const cw = card.offsetWidth, ch = card.offsetHeight, cx = Math.max(8, Math.min(w - cw - 8, x - cw / 2)), top = y - ch - 22; card.style.transform = `translate(${cx}px,${top > 8 ? top : Math.min(h - ch - 8, y + 22)}px)`; card.style.visibility = ok ? '' : 'hidden';
   };
+  // How far a point is from the mouse, in centimetres. Nothing under the mouse: very far.
+  frame.near = (p) => { if (!mouse.on) return 999; aim(mouse.x, mouse.y); return ray.ray.distanceToPoint(p); };
+  return frame;
 }
 
 // ------------------------------------------------ the snail and its (example) path
@@ -513,8 +546,9 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   for (let i = 0; i < 13; i++) small.push([i * 2.4, rnd(.12, .62), rnd(4.5, 8), rnd(4, 6), rnd(1.3, 2), rnd(.5, 1.6), [3, 0, 1][i % 3]]);
   const bigAt = V(6.9, ground(6.5, -3.5) + .6, -3.6), smallAt = V(-14.4, ground(-15, -6) + 4.2, -6.3);
   small.forEach((s) => { if (Math.sin(s[0]) < -.2 || Math.cos(s[0]) < -.2) { s[1] *= .25; s[5] = .3; } });   // leaves near the glass stand up straight
-  scene.add(tank, gravel(low), pebbles(), cones(), driftwood(), slate(load), cave(load), filter(), extras(load), plant(bigAt, big, skins, sway), plant(smallAt, small, skins, sway),
-    roots(bigAt.clone().add(V(-2.4, .2, .6)), 34, 1.5), roots(smallAt.clone().add(V(0, -.3, .4)), 12, 1.3));
+  const G = { gravel: gravel(low), pebbles: pebbles(), cones: cones(), wood: driftwood(), slate: slate(load), cave: cave(load), filter: filter(), extras: extras(load), big: plant(bigAt, big, skins, sway), small: plant(smallAt, small, skins, sway),
+    roots: roots(bigAt.clone().add(V(-2.4, .2, .6)), 34, 1.5), moss: roots(smallAt.clone().add(V(0, -.3, .4)), 12, 1.3) };
+  scene.add(tank, ...Object.values(G));
 
   const fish = betta(); scene.add(fish);
   const swim = new THREE.CatmullRomCurve3([[-13, 15, 3], [-6, 17.5, 5], [2, 17, 6], [9, 15.5, 6.5], [5, 11.5, 7], [-1, 10, 5], [-6, 12, 6.5], [-13, 11, 6]].map((p) => V(...p)), true);
@@ -535,6 +569,36 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
     bead.frustumCulled = false; line.add(bead);
   }
 
+  // Where the camera saw Picasso: counts for a 16 x 12 grid of the picture, shown as a soft cloud. Nobody knows how deep he was, so the cloud fills the water between the glass and the things behind.
+  const COLS = 16, ROWS = 12, GX = 24, GY = 18, DEEP = 3, RAMP = [[43, 63, 196], [122, 63, 224], [232, 65, 92], [255, 179, 92]].map((c) => c.map((v) => (v / 255) ** 2.2));
+  let cloud = null, spotsAt = [];
+  function makeCloud() {
+    const geo = new THREE.BufferGeometry(), dot = canvasTexture(64, 64, (c) => { const f = c.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(.4, 'rgba(255,255,255,.5)'); f.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = f; c.fillRect(0, 0, 64, 64); });
+    scene.updateMatrixWorld(true);
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+      const x = (i + .2 + .6 * hash(i, j, 5)) * 640 / GX, y = (j + .2 + .6 * hash(i, j, 9)) * 480 / GY, a = find(x, y, true).p, b = (find(x, y) || find(x, y, true)).p;
+      for (let k = 0; k < DEEP; k++) { const q = a.clone().lerp(b, .08 + .84 * (k + hash(i, j, k)) / DEEP); spotsAt.push(q.x, q.y, q.z); }
+    }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(spotsAt, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(GX * GY * DEEP * 4), 4));
+    cloud = new THREE.Points(geo, new THREE.PointsMaterial({ size: 21, map: dot, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false })); cloud.frustumCulled = false; cloud.renderOrder = 3; scene.add(cloud);
+  }
+  function setGlow(cells, zone) {
+    const top = Math.max(0, ...(cells || [])); if (!top) { if (cloud) cloud.visible = false; return; }
+    if (!cloud) makeCloud(); cloud.visible = true;
+    const v = [], col = cloud.geometry.attributes.color, pts = cloud.geometry.attributes.position; let max = 0;
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+      const x = (i + .5) / GX * COLS - .5, y = (j + .5) / GY * ROWS - .5; let s = 0;
+      for (let r = Math.max(0, Math.floor(y - 2)); r <= Math.min(ROWS - 1, y + 3); r++) for (let c = Math.max(0, Math.floor(x - 2)); c <= Math.min(COLS - 1, x + 3); c++) s += cells[r * COLS + c] * Math.exp(-((c - x) ** 2 + (r - y) ** 2) / .9);
+      v.push(s); if (s > max) max = s;
+    }
+    v.forEach((n, m) => {
+      const s = Math.sqrt(n / max), c = (m % GX + .5) / GX * COLS, r = (Math.floor(m / GX) + .5) / GY * ROWS, on = !zone || (c > zone[0] && c < zone[1] && r > zone[2] && r < zone[3]);
+      const p = Math.min(s * 3, 2.999), k = p | 0, f = p - k, a = s < .08 ? 0 : Math.min(1, (s - .08) * 1.3) * .3 * (on ? 1 : .08) * (zone && on ? 1.35 : 1);
+      for (let d = 0; d < DEEP; d++) { const w = m * DEEP + d; pts.setXYZ(w, spotsAt[w * 3], a ? spotsAt[w * 3 + 1] : -9999, spotsAt[w * 3 + 2]); col.setXYZW(m * DEEP + d, ...[0, 1, 2].map((q) => RAMP[k][q] + (RAMP[k + 1][q] - RAMP[k][q]) * f), a); }
+    });
+    col.needsUpdate = pts.needsUpdate = true;
+  }
+
   // cameras
   const wideK = () => Math.max(.88, 1.28 / cam.aspect), VIEWS = { front: [[0, 17, 80], [0, 13, 0]], angle: [[-54, 39, 66], [2.2, 7.4, 5]], left: [[-74, 20, 9], [0, 13, 0]], right: [[72, 21, 24], [0, 13, 0]], top: [[0, 84, 22], [0, 6, -2]] };
   const real = eye(); VIEWS.camera = [CAMERA.at, real.o.clone().addScaledVector(real.f, 42).toArray()];
@@ -544,14 +608,26 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const shape = (geo, parent, x, y, z) => { const b = new THREE.Mesh(geo); b.position.set(x, y, z); parent.add(b); return b; }, ball3 = (a, b, c) => new THREE.SphereGeometry(1, 16, 10).scale(a, b, c), spot = V(0, 0, 0), seen = () => rig.visible;
   // It never stands between the eye and the tank: then it is hidden.
   const inTheWay = () => cam.position.z > RIG.z && Math.abs(cam.position.x - RIG.x) < .6 * (cam.position.z - RIG.z);
+  const at3 = (x, y, z) => () => spot.set(x, y, z), body = (...a) => { const b = shape(...a); b.visible = false; return b; };
   const spots = clickable(canvas, cam, {
-    plants: { at: () => spot.copy(bigAt).add(V(-.6, 13, 3)), body: shape(ball3(6, 8.5, 4.5), scene, bigAt.x, bigAt.y + 11, bigAt.z) },
-    cave: { at: () => spot.copy(CAVE).add(V(2.6, 5.2, 4)), body: shape(ball3(6.4, 9.6, 5), scene, CAVE.x, CAVE.y, CAVE.z) },
-    stand: { at: () => rig.localToWorld(spot.set(0, 8.4, -5.3)), body: shape(new THREE.BoxGeometry(3.6, 15.5, 5.5), rig, 0, 9.4, -3), shown: seen },
-    water: { at: () => spot.set(-18.9, 13.4, 6.9), body: shape(new THREE.CylinderGeometry(1.3, 1.3, 15, 8), scene, -18.9, 16.4, 6.4) },
-    camera: { at: () => rig.localToWorld(spot.set(0, 4.5, 1)), body: shape(new THREE.BoxGeometry(6.4, 3.2, 9), rig, 0, 2, 1.2), shown: seen },
-    fish: { at: () => spot.copy(fish.position).add(V(0, 2.4, 0)), body: shape(ball3(4, 2.6, 1.6), fish, -1, 0, 0) },
-    snail: { at: () => spot.copy(snail.position).add(V(0, 1.4, 0)), body: shape(ball3(1.8, 1.6, 1.6), snail, 0, .6, 0), shown: () => snail.visible },
+    plants: { at: () => spot.copy(bigAt).add(V(-.6, 13, 3)), parts: [G.big, G.roots] },
+    cave: { at: () => spot.copy(CAVE).add(V(2.6, 5.2, 4)), parts: [G.cave] },
+    stand: { at: () => rig.localToWorld(spot.set(0, 8.4, -5.3)), parts: [body(new THREE.BoxGeometry(3.6, 12.5, 4.6), rig, 0, 8, -4)], shown: seen },
+    water: { at: at3(-18.9, 13.4, 6.9), parts: [body(new THREE.CylinderGeometry(1.1, 1.1, 14.6, 8), scene, -18.9, 16.4, 6.4), G.extras.children[0]] },
+    fish: { moves: true, at: () => spot.copy(fish.position).add(V(0, 2.4, 0)), parts: [body(ball3(4, 2.6, 1.6), fish, -1, 0, 0)] },
+    snail: { moves: true, at: () => spot.copy(snail.position).add(V(0, 1.4, 0)), parts: [body(ball3(1.8, 1.6, 1.6), snail, 0, .6, 0)], shown: () => snail.visible },
+    small: { at: () => spot.copy(smallAt).add(V(0, 7, 1)), parts: [G.small, G.moss] },
+    stone: { at: () => spot.copy(G.slate.position).add(V(0, 2, 2.6)), parts: [G.slate] },
+    wood: { at: at3(-11.5, 7.6, -2.6), parts: [G.wood] },
+    pebbles: { at: at3(-14, 4.5, 6), parts: [G.pebbles] },
+    cones: { at: at3(-11.2, 4.6, 3.4), parts: G.cones.children.map((c) => body(new THREE.SphereGeometry(1.35, 10, 8), scene, c.position.x, c.position.y, c.position.z)).concat(G.cones) },
+    dry: { at: at3(-12, 23, 3), parts: [G.extras.children[3]] },
+    bed: { at: at3(-15, 20.6, -4.5), parts: [G.extras.children[1], G.extras.children[2]] },
+    filter: { at: at3(12, 20, -7), parts: [G.filter] },
+    gravel: { at: at3(0, 3.5, 6), parts: [body(new THREE.BoxGeometry(39.4, 3, 19.6), scene, 0, 1.75, 0)] },
+    glass: { at: at3(0, 1, 10.4), parts: tank.children.filter((m) => m.geometry.type === 'BoxGeometry') },
+    camera: { at: () => rig.localToWorld(spot.set(0, EYE.y + 2, EYE.z)), parts: [body(new THREE.BoxGeometry(3.9, 4.1, 4), rig, 0, EYE.y, EYE.z - .8)], shown: seen },
+    pi: { at: () => rig.localToWorld(spot.set(0, 4.5, 1)), parts: [body(new THREE.BoxGeometry(6.4, 3.2, 9), rig, 0, 2, 1.2)], shown: seen },
   });
   let fly = null, follow = false;
   const look = (name, now) => {
@@ -568,6 +644,22 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
 
   let clock = 0, last = 0, awake = true;
   const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), pos = V(0, 0, 0), dir = V(0, 0, 0);
+  // Picasso swims his round. When the mouse comes close he darts away, along the same round, so he never swims into a stone.
+  const LONG = swim.getLength(), CALM = LONG / 46, FAST = 30, SHY = 5;      // centimetres, and centimetres a second
+  let round = 0, speed = CALM, way = 1, scared = 0, wait = 0, fins = 0, yaw = null;
+  const ahead = (far) => swim.getPointAt((((round + far / LONG) % 1) + 1) % 1, pos);
+  const moveFish = (dt) => {
+    scared = Math.max(0, scared - dt); wait -= dt;
+    if (dt && spots.near(fish.position) < SHY) {
+      if (wait <= 0) { const free = (s) => Math.min(spots.near(ahead(s * 5)), 12) + Math.min(spots.near(ahead(s * 10)), 12) + (s === way ? 1.5 : 0); way = free(1) >= free(-1) ? 1 : -1; wait = .6; }
+      scared = .55;
+    }
+    speed += (way * (scared ? FAST : CALM) - speed) * (1 - Math.exp(-dt * (scared ? 9 : 2.2)));
+    round = (((round + speed * dt / LONG) % 1) + 1) % 1; fins += dt * (1 + Math.max(0, Math.abs(speed) - CALM) * .09);
+    fish.position.copy(ahead(0)); fish.position.y += Math.sin(clock * .9) * .25; swim.getTangentAt(round, dir).multiplyScalar(way);
+    const want = Math.atan2(-dir.z, dir.x); if (yaw === null || !dt) yaw = want; else yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (1 - Math.exp(-dt * (scared ? 14 : 6)));
+    fish.rotation.set(0, yaw + Math.sin(fins * 3.2) * (.06 + Math.min(.12, Math.abs(speed) * .004)), dir.y * .5); fish.userData.move(fins);
+  };
   const placeSnail = () => {
     if (!path.length) return;
     const N = path.length - 1, far = at * sum[N]; let lo = 0, hi = Math.max(0, N - 1); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (sum[m] <= far) lo = m; else hi = m - 1; }
@@ -581,8 +673,7 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   };
   const frame = (dt) => {
     clock += dt; if (playing) { at = Math.min(1, at + dt / playing); if (at === 1) { playing = 0; place = ''; } } placeSnail();
-    const u = (clock / 46) % 1; swim.getPointAt(u, pos); swim.getTangentAt(u, dir); fish.position.copy(pos); fish.position.y += Math.sin(clock * .9) * .25;
-    fish.rotation.set(0, Math.atan2(-dir.z, dir.x) + Math.sin(clock * 3.2) * .06, dir.y * .5); fish.userData.move(clock);
+    moveFish(dt);
     sway.forEach((s) => { s.rotation.x = Math.sin(clock * .7 * s.userData.k + s.userData.a) * .018; s.rotation.z = Math.cos(clock * .6 * s.userData.k + s.userData.a) * .02; });
     const wp = tank.userData.water.geometry.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, .1 * Math.sin(wp.getX(i) * .8 + clock * 1.6) + .08 * Math.sin(wp.getZ(i) * 1.1 - clock * 1.3)); wp.needsUpdate = true; tank.userData.water.geometry.computeVertexNormals();
     if (fly) { fly.t = Math.min(1, fly.t + dt / 1.1); const e = soft(fly.t); cam.position.lerpVectors(fly.a, fly.b, e); ctl.target.lerpVectors(fly.c, fly.d, e); cam.fov = fly.e + (fly.f - fly.e) * e; cam.updateProjectionMatrix(); if (fly.t === 1) fly = null; }
@@ -601,10 +692,10 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   return {
-    look, setPath, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
+    look, setPath, setGlow, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
     play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.max(8, Math.min(180, sum.at(-1) / PACE)); } },
     stop: () => { at = 1; playing = 0; place = ''; fresh = true; },
     zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
-    test: (t, s) => { at = t; clock = s; fresh = true; },
+    fish, test: (t, s) => { at = t; clock = s; round = (s / 46) % 1; fresh = true; },
   };
 }
