@@ -110,7 +110,7 @@
   }
   async function open3d() {
     try {
-      const { start: fillTank } = await import('/tank3d.js?v=17');
+      const { start: fillTank } = await import('/tank3d.js?v=18');
       tank3d = fillTank($('tank3d'), { onPlace: where3d, still: calm }); $('wait3d').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); show3d(path3d); layers();
     } catch (e) { still3d.remove(); $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
   }
