@@ -45,8 +45,10 @@
   }
   async function open3d() {
     const canvas = $('snail-3d');
+    if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));      // the top of the page comes first
+    if (!seen) await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2500 }) : setTimeout(r, 800)));
     try {
-      const get = () => import('/tank3d.js?v=23'), { start } = await get().catch(() => new Promise((r) => setTimeout(r, 1500)).then(get));      // a second try, if the internet was slow
+      const get = () => import('/tank3d.js?v=24'), { start } = await get().catch(() => new Promise((r) => setTimeout(r, 1500)).then(get));      // a second try, if the internet was slow
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); $('snail-zoom').hidden = false; show3d(); layers(); setTimeout(() => tank && tank.awake(seen), 1500);
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
     } catch { tank = null; canvas.remove(); still3d.remove(); $('snail-flat').style.display = 'block'; flat = true; $('twin-who').hidden = true; document.querySelectorAll('[data-twin-panel]').forEach((x) => { x.hidden = x.dataset.twinPanel !== 'snail'; }); $('snail-title').textContent = 'Follow the snail'; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; if (list.length) draw(); }

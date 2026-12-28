@@ -423,18 +423,60 @@ function eye() {
   const { turn, tilt, roll } = CAMERA, f = V(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), -Math.cos(turn) * Math.cos(tilt)), r = V(0, 0, 0).crossVectors(f, V(0, 1, 0)).normalize(), u = V(0, 0, 0).crossVectors(r, f);
   return { o: V(...CAMERA.at), f, r: r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)), u: u.clone().multiplyScalar(Math.cos(roll)).addScaledVector(r, -Math.sin(roll)) };
 }
+const scene3 = (l) => l.forEach((m) => m.updateWorldMatrix(true, false));
+function boxes(meshes) {
+  const T = [], O = [], a = V(0, 0, 0), M = new THREE.Matrix4(), I = new THREE.Matrix4();
+  for (const m of meshes) {
+    const pos = m.geometry.attributes.position, idx = m.geometry.index, count = idx ? idx.count : pos.count, side = m.material.side;
+    for (let c = 0; c < (m.isInstancedMesh ? m.count : 1); c++) {
+      M.copy(m.matrixWorld); if (m.isInstancedMesh) { m.getMatrixAt(c, I); M.multiply(I); }
+      const turn = M.determinant() < 0 ? -1 : 1;
+      for (let i = 0; i < count; i += 3) { for (let k = 0; k < 3; k++) { a.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(M); T.push(a.x, a.y, a.z); } O.push([m, side === 2 ? 0 : side === 1 ? -turn : turn]); }
+    }
+  }
+  const t = new Float64Array(T), n = O.length, order = Uint32Array.from({ length: n }, (_, i) => i), mid = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) mid[i * 3 + k] = (t[i * 9 + k] + t[i * 9 + 3 + k] + t[i * 9 + 6 + k]) / 3;
+  const build = (from, to) => {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let q = from; q < to; q++) for (let v = 0; v < 9; v++) { const x = t[order[q] * 9 + v], k = v % 3; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+    if (to - from <= 6) return { lo, hi, from, to };
+    const k = [0, 1, 2].sort((x, y) => hi[y] - lo[y] - hi[x] + lo[x])[0]; order.subarray(from, to).sort((x, y) => mid[x * 3 + k] - mid[y * 3 + k]); const half = (from + to) >> 1;
+    return { lo, hi, l: build(from, half), r: build(half, to) };
+  };
+  const root = n ? build(0, n) : null;
+  return (o, d) => {
+    const O3 = [o.x, o.y, o.z], D = [d.x, d.y, d.z]; let best = Infinity, who = -1;
+    const enters = (b) => { let t0 = 0, t1 = best; for (let k = 0; k < 3; k++) { const i = 1 / D[k]; let x = (b.lo[k] - 1e-6 - O3[k]) * i, y = (b.hi[k] + 1e-6 - O3[k]) * i; if (x > y) [x, y] = [y, x]; if (x > t0) t0 = x; if (y < t1) t1 = y; if (t0 > t1) return false; } return true; };
+    const stack = root ? [root] : [];
+    while (stack.length) {
+      const b = stack.pop(); if (!enters(b)) continue; if (b.l) { stack.push(b.l, b.r); continue; }
+      for (let q = b.from; q < b.to; q++) {
+        const i = order[q], j = i * 9, ax = t[j], ay = t[j + 1], az = t[j + 2], ex = t[j + 3] - ax, ey = t[j + 4] - ay, ez = t[j + 5] - az, fx = t[j + 6] - ax, fy = t[j + 7] - ay, fz = t[j + 8] - az;
+        const px = d.y * fz - d.z * fy, py = d.z * fx - d.x * fz, pz = d.x * fy - d.y * fx, det = ex * px + ey * py + ez * pz, side = O[i][1]; if (!det || det * side < 0) continue;
+        const sx = o.x - ax, sy = o.y - ay, sz = o.z - az, u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue;
+        const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, w = (d.x * qx + d.y * qy + d.z * qz) / det; if (w < 0 || u + w > 1) continue;
+        const h = (fx * qx + fy * qy + fz * qz) / det; if (h >= 0 && h < best) { best = h; who = i; }
+      }
+    }
+    if (who < 0) return undefined;
+    const j = who * 9, A = V(t[j], t[j + 1], t[j + 2]), n3 = V(t[j + 3], t[j + 4], t[j + 5]).sub(A).cross(V(t[j + 6], t[j + 7], t[j + 8]).sub(A)).normalize();
+    return { distance: best, point: o.clone().addScaledVector(d, best), normal: n3, object: O[who][0] };
+  };
+}
 // A point in the live picture -> the first thing behind it in the tank: {p, n, place}.
 // find.top = the highest solid thing at a place on the ground, find.cave = the nearest stone of the cave.
 function finder(solids) {
+  scene3(solids);
   const e = eye(), ray = new THREE.Raycaster(), { w, d, water } = TANK, stone = solids.filter((m) => m.userData.place === 'cave'), low = solids.filter((m) => m.userData.place !== 'filter');
   const aim = (x, y) => e.f.clone().multiplyScalar(CAMERA.focal).addScaledVector(e.r, x - 320).addScaledVector(e.u, 240 - y).normalize();
-  const normal = (hit, dir) => { const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); return n.dot(dir) > 0 ? n.negate() : n; };
+  const all = boxes(solids), rock = boxes(stone), base = boxes(low), cast = (tree) => tree(ray.ray.origin, ray.ray.direction);
+  const normal = (hit, dir) => { const n = hit.normal.clone(); return n.dot(dir) > 0 ? n.negate() : n; };
   const inside = (p) => { p.x = Math.max(-w / 2 + .3, Math.min(w / 2 - .3, p.x)); p.y = Math.max(ground(p.x, p.z) + .1, Math.min(water, p.y)); return p; };
   const outside = (hit, dir) => hit && normal(hit, dir).dot(V(hit.point.x - CAVE.x, (hit.point.y - CAVE.y) * .5, hit.point.z - CAVE.z)) > 0;      // not the inner side, seen through a hole
   const cave = (px, py, far) => {                      // look around this place of the picture for the nearest stone
     const [x, y] = toModel(px, py);
     for (let r = 0; r <= far; r += 5) for (let k = 0, N = r ? 14 : 1; k < N; k++) {
-      const a = k / N * Math.PI * 2, dir = aim(x + Math.cos(a) * r, y + Math.sin(a) * r); ray.set(e.o, dir); const hit = ray.intersectObjects(stone, false)[0];
+      const a = k / N * Math.PI * 2, dir = aim(x + Math.cos(a) * r, y + Math.sin(a) * r); ray.set(e.o, dir); const hit = cast(rock);
       if (outside(hit, dir) && hit.point.y > ground(hit.point.x, hit.point.z)) return { place: 'cave', p: hit.point.clone(), n: normal(hit, dir) };
     }
     return null;
@@ -442,7 +484,7 @@ function finder(solids) {
   const find = (px, py, front) => {
     const [x, y] = toModel(px, py), dir = aim(x, y), at = (t) => e.o.clone().addScaledVector(dir, t), t0 = (d / 2 - .1 - e.o.z) / dir.z;
     if (front) return { place: 'front', p: inside(at(t0)), n: V(0, 0, -1) };
-    ray.set(e.o, dir); const hit = ray.intersectObjects(solids, false)[0], walls = [[(-d / 2 + .1 - e.o.z) / dir.z, 'back', V(0, 0, 1)]];
+    ray.set(e.o, dir); const hit = cast(all), walls = [[(-d / 2 + .1 - e.o.z) / dir.z, 'back', V(0, 0, 1)]];
     if (hit && hit.object.userData.place === 'cave' && !outside(hit, dir)) return cave(px, py, 90);       // in a hole: it sits on the edge
     for (const s of [-1, 1]) if (dir.x * s > 0) walls.push([(s * (w / 2 - .1) - e.o.x) / dir.x, 'side', V(-s, 0, 0)]);
     let [t, place, n] = walls.sort((a, b) => a[0] - b[0])[0];
@@ -455,15 +497,15 @@ function finder(solids) {
   find.cave = cave;
   find.skin = (p) => {
     const out = V(p.x - CAVE.x, 0, p.z - CAVE.z), r = out.length(); if (r < .3 || r > 6.5 || p.y > 13) return null;
-    const dir = out.normalize().negate(); ray.set(p.clone().addScaledVector(dir, -12), dir); const hit = ray.intersectObjects(stone, false)[0], deep = hit ? hit.distance - 12 : 0;
+    const dir = out.normalize().negate(); ray.set(p.clone().addScaledVector(dir, -12), dir); const hit = cast(rock), deep = hit ? hit.distance - 12 : 0;
     return hit && deep < -.45 && deep > -2.6 ? { p: hit.point.clone(), n: normal(hit, dir) } : null;
   };
   find.edge = (h, a) => {                              // a point on the stone edge around a hole
     const H = HOLES[h], u = H.c[0] + Math.cos(a) * H.r[0] * 1.08, y = H.c[1] + Math.sin(a) * H.r[1] * 1.08, side = h === 0 ? V(0, 0, 1) : V(h === 1 ? 1 : -1, 0, 0), dir = side.clone().negate();
     const from = V(h ? 0 : u, y, h ? u : 0).add(CAVE).addScaledVector(side, 14); from.y = Math.max(from.y, ground(h ? CAVE.x + side.x * 5 : from.x, h ? from.z : CAVE.z + 5) + .15);
-    ray.set(from, dir); const hit = ray.intersectObjects(stone, false)[0]; return hit ? { p: hit.point.clone(), n: normal(hit, dir) } : null;
+    ray.set(from, dir); const hit = cast(rock); return hit ? { p: hit.point.clone(), n: normal(hit, dir) } : null;
   };
-  find.top = (x, z) => { const dir = V(0, -1, 0); ray.set(V(x, 24, z), dir); const hit = ray.intersectObjects(low, false)[0], y = ground(x, z) + .1; return hit && hit.point.y > y ? { place: hit.object.userData.place, p: hit.point.clone(), n: normal(hit, dir) } : { place: 'ground', p: V(x, y, z), n: V(0, 1, 0) }; };
+  find.top = (x, z) => { const dir = V(0, -1, 0); ray.set(V(x, 24, z), dir); const hit = cast(base), y = ground(x, z) + .1; return hit && hit.point.y > y ? { place: hit.object.userData.place, p: hit.point.clone(), n: normal(hit, dir) } : { place: 'ground', p: V(x, y, z), n: V(0, 1, 0) }; };
   return find;
 }
 // The real path: [seconds, x, y, 1 when it was on the front glass] -> points on the things in the tank.
@@ -767,7 +809,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
     const dt = Math.min(.25, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   return {
-    look, setPath, setGlow, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
+    look, setPath, setGlow, path: () => path, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
     play: () => { if (path.length > 1) { at = 0; fresh = true; playing = Math.max(8, Math.min(180, sum.at(-1) / PACE)); } },
     stop: () => { at = 1; playing = 0; place = ''; fresh = true; },
     zoom: (k) => { fly = null; cam.position.sub(ctl.target).multiplyScalar(k).clampLength(14, 150).add(ctl.target); },
