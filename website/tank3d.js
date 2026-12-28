@@ -42,7 +42,7 @@ function gravel(low) {
   for (let z = -9.5; z <= 9.6; z += step) for (let x = -19.5; x <= 19.6; x += step) spots.push([x + rnd(-.13, .13), z + rnd(-.13, .13)]);
   for (const s of [9.62, -9.62]) for (let x = -19.5; x <= 19.6; x += step) for (let y = 1; y < ground(x, s); y += step) spots.push([x, s, y]);
   for (const s of [19.62, -19.62]) for (let z = -9.5; z <= 9.6; z += step) for (let y = 1; y < ground(s, z); y += step) spots.push([s, z, y]);
-  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 6, 4), new THREE.MeshStandardMaterial({ roughness: .92 }), spots.length);
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 5, 3), new THREE.MeshStandardMaterial({ roughness: .92 }), spots.length);
   const o = new THREE.Object3D(), c = new THREE.Color();
   spots.forEach(([x, z, y], i) => {
     o.position.set(x, (y ?? ground(x, z)) + rnd(-.1, .1), z); o.scale.setScalar(rnd(.78, 1.15)); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
@@ -685,7 +685,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
   function feed() {
     if (food.length || loose) return;
     if (full > clock) return spots.say('I’m full! Bettas only need a little food.', 4);
-    if (still) return spots.say('Yum! That was pretend food.', 4);
+    if (still) return spots.say('Yum! Thank you!', 4);
     meals++; bites = 0; dish.disabled = true; dish.textContent = 'Dinner time…';
     if (nap > .5) spots.say('Food? I’m awake!', 2.5);
     for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(PELLET, BROWN); m.position.set(-1.5 + 6 * Math.random(), TOP + 7 + i * 5, 8 + .7 * Math.random()); m.castShadow = true; m.userData = { v: 0, wet: false, a: Math.random() * 6 }; scene.add(m); food.push(m); }
@@ -707,7 +707,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
     const v3 = go3.length(); fish.position.copy(free); fins += dt * (1 + v3 * .06);
     if (Math.hypot(go3.x, go3.z) > Math.max(1.2, v3 * .4)) dir.copy(go3).normalize(); else dir.set(face, 0, 0);
     nose += ((m && far < 4 ? 1 : 0) - nose) * (1 - Math.exp(-dt * 6));
-    if (m && far < .45 && !chew) { scene.remove(m); food.splice(food.indexOf(m), 1); chew = food.length ? .35 : .9; bites++; if (bites === 1) spots.say('Yum!', 1.6); if (!food.length) { spots.say('Thank you! That was pretend food.', 4); if (meals % 3 === 0) full = clock + 60; } }
+    if (m && far < .45 && !chew) { scene.remove(m); food.splice(food.indexOf(m), 1); chew = food.length ? .35 : .9; bites++; if (bites === 1) spots.say('Yum!', 1.6); if (!food.length) { spots.say('Yum! Thank you!', 4); if (meals % 3 === 0) full = clock + 60; } }
     if (!m && !food.length && home >= 0 && far < .6) { loose = false; nose = 0; round = home; swim.getTangentAt(round, pos); way = pos.dot(go3) < 0 ? -1 : 1; speed = way * Math.max(CALM, v3); dish.disabled = false; dish.textContent = 'Feed Picasso'; }
   };
   const moveFish = (dt) => {
@@ -748,7 +748,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
   };
   const frame = (dt) => {
     clock += dt; if (playing) { at = Math.min(1, at + dt / playing); if (at === 1) { playing = 0; place = ''; } } placeSnail();
-    moveFish(dt);
+    for (let n = Math.max(1, Math.ceil(dt / .05)), k = n; k--;) moveFish(dt / n);      // small steps: he keeps his speed on a slow computer
     sway.forEach((s) => { s.rotation.x = Math.sin(clock * .7 * s.userData.k + s.userData.a) * .018; s.rotation.z = Math.cos(clock * .6 * s.userData.k + s.userData.a) * .02; });
     const wp = tank.userData.water.geometry.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, .1 * Math.sin(wp.getX(i) * .8 + clock * 1.6) + .08 * Math.sin(wp.getZ(i) * 1.1 - clock * 1.3)); wp.needsUpdate = true; tank.userData.water.geometry.computeVertexNormals();
     if (fly) { fly.t = Math.min(1, fly.t + dt / 1.1); const e = soft(fly.t); cam.position.lerpVectors(fly.a, fly.b, e); ctl.target.lerpVectors(fly.c, fly.d, e); cam.fov = fly.e + (fly.f - fly.e) * e; cam.updateProjectionMatrix(); if (fly.t === 1) fly = null; }
@@ -760,11 +760,11 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
   };
   let drawn = 0, slow = 0;
   const loop = (t) => {
-    if (t - last < 15) return requestAnimationFrame(loop);
+    if (t - last < 28) return requestAnimationFrame(loop);
     if (drawn++ % 5 === 0) renderer.shadowMap.needsUpdate = true;
     slow += (Math.min(200, t - last) - slow) * .05;
-    if (drawn > 60 && drawn % 40 === 0 && slow > 26 && renderer.getPixelRatio() > .8) { renderer.setPixelRatio(Math.max(.8, renderer.getPixelRatio() * .8)); size(); }
-    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
+    if (drawn > 30 && drawn % 20 === 0 && slow > 45 && renderer.getPixelRatio() > .65) { renderer.setPixelRatio(Math.max(.65, renderer.getPixelRatio() * .8)); size(); }
+    const dt = Math.min(.25, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   return {
     look, setPath, setGlow, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },
