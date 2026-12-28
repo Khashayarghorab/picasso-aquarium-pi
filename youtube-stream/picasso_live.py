@@ -422,7 +422,7 @@ class PathDrawing:
 
     def __init__(self, points, pin):
         k = 2                                   # drawn twice as big, then made smaller: smooth edges
-        pts = [(x * W / 640 * k, y * H / 480 * k) for _, x, y in points]
+        pts = [(x * W / 640 * k, y * H / 480 * k) for _, x, y, *_front in points]
         line, edge = Image.new('L', (W * k, H * k)), Image.new('L', (W * k, H * k))
         when = Image.new('L', (W, H))           # which part of the path each pixel belongs to
         d, e, o = ImageDraw.Draw(line), ImageDraw.Draw(edge), ImageDraw.Draw(when)
@@ -681,7 +681,9 @@ class SnailFinder:
         self.real = False           # True when we believe the track is the snail
         self.glass = 0              # looks in a row on plain glass
         self.anchor = None
-        self.points = []            # [time, x, y], waiting to be sent to the website
+        self.front = False          # True while it is on the front glass (we see its light foot)
+        self.pale = set()           # the light spots of this look
+        self.points = []            # [time, x, y], and a 1 at the end on the front glass, waiting to be sent to the website
         self.trail = []             # [time, x, y] of the last hour, to draw on the video
 
     @staticmethod
@@ -743,6 +745,7 @@ class SnailFinder:
                 ok[: int(g.shape[0] * .25)] = False         # sparkles near the water surface
             score = np.maximum(score, np.where(ok, core, 0))
         spot = dark | light
+        self.pale = set()
         self._block(score, fish)
         spots = []
         while len(spots) < 4:
@@ -752,6 +755,8 @@ class SnailFinder:
             y0, x0 = max(0, y - 12), max(0, x - 12)
             ys, xs = np.nonzero(spot[y0:y + 13, x0:x + 13])
             spots.append((int(round(xs.mean())) + x0, int(round(ys.mean())) + y0))
+            if light[y0:y + 13, x0:x + 13].sum() > dark[y0:y + 13, x0:x + 13].sum():
+                self.pale.add(spots[-1])
             score[max(0, y - 25):y + 26, max(0, x - 25):x + 26] = 0
         return spots
 
@@ -763,25 +768,27 @@ class SnailFinder:
         light = (np.median(g) + 5) / (np.median(self.tank) + 5)
         self.tank += self.LEARN * (g - self.tank) if abs(light - 1) < .5 else g - self.tank
         if self.track and now - self.track[-1][0] > self.LOSE:
-            self.track, self.real, self.glass = [], False, 0
+            self.track, self.real, self.glass, self.front = [], False, 0, False
         if glass:
             spots = [glass] + spots
         p = None
         if self.track:
-            _, lx, ly = self.track[-1]
+            _, lx, ly = self.track[-1][:3]
             near = [q for q in spots if np.hypot(q[0] - lx, q[1] - ly) <= self.REACH]
             if near:
                 p = min(near, key=lambda q: np.hypot(q[0] - lx, q[1] - ly))
             elif not self.real and spots:           # it was nothing: try another spot
-                self.track, self.glass = [], 0
+                self.track, self.glass, self.front = [], 0, False
         if p is None and not self.track and spots:
             p = spots[0]
         if p is None:
             return None
         self.glass = self.glass + 1 if glass and np.hypot(p[0] - glass[0], p[1] - glass[1]) < 14 else 0
-        self.track.append([int(now), p[0], p[1]])
+        # A pale foot = the front glass. It stays there until it reaches the ground: a snail cannot jump.
+        self.front = p in self.pale or (self.front and p[1] < 440)
+        self.track.append([int(now), p[0], p[1]] + [1] * self.front)
         if not self.real:
-            _, sx, sy = self.track[0]
+            _, sx, sy = self.track[0][:3]
             crawled = len(self.track) >= 6 and np.hypot(np.mean([q[1] for q in self.track[-3:]]) - sx,
                                                         np.mean([q[2] for q in self.track[-3:]]) - sy) >= self.TRAVEL
             if crawled:
