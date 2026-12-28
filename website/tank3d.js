@@ -319,7 +319,7 @@ export const THINGS = {
   wood: { name: 'The driftwood', text: 'A piece of real wood, on the left side of the tank.' },
   pebbles: { name: 'The dark stones', text: 'Smooth stones, so they do not hurt his long fins.' },
   cones: { name: 'The little cones', text: 'Two small tree cones. They lie on the ground, like in nature.' },
-  dry: { name: 'The big dry leaf', text: 'It floats on the water and gives Picasso some shade.' },
+  dry: { name: 'The betta leaf', text: 'A dried Indian almond leaf, a special leaf for bettas. It floats on the water and gives Picasso some shade.' },
   bed: { name: 'The leaf bed', text: 'A place to rest, close to the top. Bettas like that.' },
   filter: { name: 'The filter', text: 'It keeps the water clean.' },
   gravel: { name: 'The ground', text: 'Small dark grains. The snail likes to crawl here.' },
