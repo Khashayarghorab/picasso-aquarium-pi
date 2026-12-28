@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="extras.css?v=6">
   <link rel="stylesheet" href="aquarium.css?v=7">
   <link rel="stylesheet" href="chat.css?v=12">
-  <link rel="stylesheet" href="snail.css?v=7">
+  <link rel="stylesheet" href="snail.css?v=8">
 </head>
 <body>
   <div class="ocean" aria-hidden="true">
@@ -144,7 +144,7 @@
     </section>
 
     <section class="focus-card snail-card" id="snail-box" aria-labelledby="snail-title">
-      <div class="snail-map" id="snail-map"><svg id="snail-flat" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The snail’s path in the tank in the last 24 hours"><image href="photos/tank-view.jpg" width="640" height="480"/><g id="snail-line"></g><g id="snail-now"><circle class="spot" r="24"/><path class="body" d="M-14 9Q-15 5-10 5H8q2-1 2-6 0-4 3-4 4 0 4 5 0 9-8 9H-12Q-14 9-14 9Z"/><path class="body" d="M12-4l-1-6M15-4l3-5" fill="none"/><circle class="shell" cx="-2" cy="-1" r="8.5"/><path class="curl" d="M-2-1q3-2 3 1t-5 2-4-6 7-4 5 5"/></g></svg><canvas id="snail-3d" role="img" aria-label="3D model of Picasso’s tank. Picasso swims in it, and dots show the path of the snail." hidden></canvas><div class="snail-zoom" id="snail-zoom" hidden><button type="button" data-zoom=".8" aria-label="Come closer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button><button type="button" data-zoom="1.25" aria-label="Go back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h13"/></svg></button></div></div>
+      <div class="snail-map" id="snail-map"><img class="still3d" id="still3d" alt=""><script>(()=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Edmonton',hour:'2-digit',hourCycle:'h23'}).format(new Date()));document.getElementById('still3d').src='/photos/twin-'+(h>=22||h<7?'night':'day')+(innerWidth<=820?'-square':'')+'.webp?v=2'})()</script><svg id="snail-flat" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The snail’s path in the tank in the last 24 hours"><image href="photos/tank-view.jpg" width="640" height="480"/><g id="snail-line"></g><g id="snail-now"><circle class="spot" r="24"/><path class="body" d="M-14 9Q-15 5-10 5H8q2-1 2-6 0-4 3-4 4 0 4 5 0 9-8 9H-12Q-14 9-14 9Z"/><path class="body" d="M12-4l-1-6M15-4l3-5" fill="none"/><circle class="shell" cx="-2" cy="-1" r="8.5"/><path class="curl" d="M-2-1q3-2 3 1t-5 2-4-6 7-4 5 5"/></g></svg><canvas id="snail-3d" role="img" aria-label="3D model of Picasso’s tank. Picasso swims in it, and dots show the path of the snail." hidden></canvas><div class="snail-zoom" id="snail-zoom" hidden><button type="button" data-zoom=".8" aria-label="Come closer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button><button type="button" data-zoom="1.25" aria-label="Go back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h13"/></svg></button></div></div>
       <div class="snail-text"><h2 id="snail-title">Picasso’s digital twin</h2>
         <p>This is a digital twin of his real tank, in 3D. Drag to look around, and tap anything to see what it is. The dots show where his slow neighbour, the snail, really crawled in the last 24 hours.</p>
         <p class="snail-where" id="snail-where"></p>
@@ -207,7 +207,7 @@
   <script src="features.js?v=4" defer></script>
   <script src="motivate.js" defer></script>
   <script src="chat.js?v=13" defer></script>
-  <script src="snail.js?v=23" defer></script>
+  <script src="snail.js?v=24" defer></script>
   <script src="visit.js?v=2" defer></script>
   <script>
     // Close the Explore menu with Esc or a press anywhere else.

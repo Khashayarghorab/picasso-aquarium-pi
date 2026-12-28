@@ -18,7 +18,7 @@
   <div class="bar-top"><a class="brand" href="/"><img src="/picasso-swim.svg" alt="" width="38" height="37"><span>Picasso’s <em>Aquarium</em></span></a><button type="button" class="open-pages" aria-expanded="false" aria-controls="pages">Menu</button><nav class="pages" id="pages" aria-label="Pages"><a href="/gallery">Gallery</a><a href="/about">About</a><a href="/tank" aria-current="page">Spots</a><a href="/diary">Diary</a><a href="/betta-care">Care</a><a href="/build">Build</a><a href="/statistics">Statistics</a><a class="live" href="/">Watch live</a></nav></div>
   <main>
     <div class="top"><h1>His favourite <em>spots.</em></h1><p class="lead" id="say" role="status" style="min-height:3em">Loading the map…</p><p class="lead snail-story" id="snail-story"></p></div>
-    <div class="map"><div><div class="stage3d" id="stage3d"><canvas id="tank3d" role="img" aria-label="3D model of Picasso’s tank. A glow shows where Picasso was, or dots show the path of the snail."></canvas><p class="wait3d" id="wait3d">Filling the tank…</p>
+    <div class="map"><div><div class="stage3d" id="stage3d"><img class="still3d" id="still3d" alt=""><script>(()=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Edmonton',hour:'2-digit',hourCycle:'h23'}).format(new Date()));document.getElementById('still3d').src='/photos/twin-'+(h>=22||h<7?'night':'day')+'-square'+'.webp?v=2'})()</script><canvas id="tank3d" role="img" aria-label="3D model of Picasso’s tank. A glow shows where Picasso was, or dots show the path of the snail."></canvas><p class="wait3d" id="wait3d">Filling the tank…</p>
         <div class="zoom3d"><button type="button" data-zoom=".8" aria-label="Come closer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button><button type="button" data-zoom="1.25" aria-label="Go back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h13"/></svg></button></div></div>
       <div class="views3d" role="group" aria-label="Views"><button type="button" data-view="angle" aria-pressed="true">Corner</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="camera" aria-pressed="false">Live camera</button><button type="button" data-view="left" aria-pressed="false">Left</button><button type="button" data-view="right" aria-pressed="false">Right</button><button type="button" data-view="top" aria-pressed="false">Top</button><button type="button" data-view="snail" aria-pressed="false" hidden>Snail</button></div><div class="scale" id="scale"><span>A little</span><i></i><span>A lot</span></div></div>
       <div><div class="who" role="group" aria-label="Who to follow"><button type="button" data-who="fish" aria-pressed="true">Picasso</button><button type="button" data-who="snail" aria-pressed="false">The snail</button></div>
@@ -28,8 +28,8 @@
     <section><h2>How it works</h2><p class="lead">The computer beside the tank looks for his blue and red every 2 seconds, and marks the place. It can miss him in dark corners or behind plants. It also looks for a small dark shell that crawls slowly. At night it rests too.</p></section>
   </main>
   <footer class="foot"><a class="next" href="/diary"><img src="/photos/near-the-top.jpg" alt="" loading="lazy"><span>Next<b>Picasso’s diary</b></span></a><p><a href="/">Watch Picasso live</a><a href="https://ko-fi.com/picassosaquarium" target="_blank" rel="noopener">Help his home grow</a></p></footer>
-  <script src="/shell.js?v=32" defer></script>
-  <script src="/tank.js?v=32" defer></script>
+  <script src="/shell.js?v=33" defer></script>
+  <script src="/tank.js?v=33" defer></script>
   <script src="/visit.js?v=2" defer></script>
 </body>
 </html>

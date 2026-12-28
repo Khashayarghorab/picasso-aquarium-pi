@@ -110,14 +110,12 @@
   }
   async function open3d() {
     try {
-      const { start: fillTank } = await import('/tank3d.js?v=22');
+      const { start: fillTank } = await import('/tank3d.js?v=23').catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => import('/tank3d.js?v=23')));
       tank3d = fillTank($('tank3d'), { onPlace: where3d, still: calm }); $('wait3d').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); show3d(path3d); layers();
-    } catch (e) { still3d.remove(); $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
+    } catch (e) { $('wait3d').textContent = 'The 3D tank could not open in this browser.'; }
   }
-  // Until the 3D is ready: a still picture of the same 3D tank (at night, Picasso is in bed).
-  const hourNow = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }).format(new Date())), still3d = new Image();
-  still3d.alt = ''; still3d.className = 'still3d'; still3d.src = `/photos/twin-${hourNow >= 22 || hourNow < 7 ? 'night' : 'day'}-square.webp?v=2`;
-  $('stage3d').prepend(still3d);
+  // Until the 3D is ready, the page shows a still picture of the same 3D tank.
+  const still3d = $('still3d');
   let asked3d = false;
   new IntersectionObserver((all) => { const e = all[all.length - 1]; if (e.isIntersecting && !asked3d) { asked3d = true; open3d(); } if (tank3d) tank3d.awake(e.isIntersecting); }, { rootMargin: '250px' }).observe($('stage3d'));
   const mark3d = (v) => views.forEach((b) => b.setAttribute('aria-pressed', String(b === v)));
