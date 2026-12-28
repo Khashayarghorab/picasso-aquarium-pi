@@ -1,7 +1,7 @@
 // A 3D model of Picasso's tank, made from photos. Units are centimetres.
 // x: left to right, y: up, z: back (-) to front (+).
 import * as THREE from './three/three.js?v=3';     // three.js 0.187, only the parts used here
-import { buildRig } from './rig3d.js?v=1';
+import { buildRig } from './rig3d.js?v=2';
 
 export const TANK = { w: 40, h: 25, d: 20, water: 23 };   // the width was measured, the rest is estimated
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -42,7 +42,7 @@ function gravel(low) {
   for (let z = -9.5; z <= 9.6; z += step) for (let x = -19.5; x <= 19.6; x += step) spots.push([x + rnd(-.13, .13), z + rnd(-.13, .13)]);
   for (const s of [9.62, -9.62]) for (let x = -19.5; x <= 19.6; x += step) for (let y = 1; y < ground(x, s); y += step) spots.push([x, s, y]);
   for (const s of [19.62, -19.62]) for (let z = -9.5; z <= 9.6; z += step) for (let y = 1; y < ground(s, z); y += step) spots.push([s, z, y]);
-  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 7, 5), new THREE.MeshStandardMaterial({ roughness: .92 }), spots.length);
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 6, 4), new THREE.MeshStandardMaterial({ roughness: .92 }), spots.length);
   const o = new THREE.Object3D(), c = new THREE.Color();
   spots.forEach(([x, z, y], i) => {
     o.position.set(x, (y ?? ground(x, z)) + rnd(-.1, .1), z); o.scale.setScalar(rnd(.78, 1.15)); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
@@ -488,7 +488,7 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
   const low = Math.min(innerWidth, innerHeight) < 600;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), bg = new THREE.Color(0x0a1c26); scene.background = bg;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), .04).texture; scene.environmentIntensity = .32;
   const cam = new THREE.PerspectiveCamera(34, 1, 1, 400), ctl = new THREE.OrbitControls(cam, canvas);
@@ -589,7 +589,13 @@ export function start(canvas, { onPlace = () => {}, still = false } = {}) {
     fans.forEach((f) => { f.rotation.y -= dt * 15; }); rig.visible = !filming;
     ctl.update(); renderer.render(scene, cam); spots();
   };
-  const loop = (t) => { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
+  let drawn = 0, slow = 0;
+  const loop = (t) => {
+    if (t - last < 15) return requestAnimationFrame(loop);
+    if (drawn++ % 5 === 0) renderer.shadowMap.needsUpdate = true;
+    slow += (Math.min(200, t - last) - slow) * .05;
+    if (drawn > 60 && drawn % 40 === 0 && slow > 26 && renderer.getPixelRatio() > .8) { renderer.setPixelRatio(Math.max(.8, renderer.getPixelRatio() * .8)); size(); }
+    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (awake && !document.hidden) frame(still && !playing ? 0 : dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   return {
     look, setPath, find, cam, showPath: (on) => { line.visible = on; }, awake: (on) => { awake = on; },

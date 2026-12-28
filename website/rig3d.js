@@ -28,7 +28,7 @@ function materials() {
 }
 
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
-const box = (w, h, d, mat, x, y, z, r = 0) => mesh(r ? new RoundedBoxGeometry(w, h, d, 4, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+const box = (w, h, d, mat, x, y, z, r = 0) => mesh(r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z);
 
 // ------------------------------------------------ Raspberry Pi 4 (8.5 x 5.6 cm)
 function board(M) {
@@ -100,13 +100,13 @@ function stand(M) {                                   // one simple flat base wi
 }
 
 function knob(M, r = .82, h = .42) {                  // red screw head with a rough edge
-  const s = new THREE.Shape(), N = 44; for (let i = 0; i <= N * 2; i++) { const a = i / N * Math.PI, q = i % 2 ? r : r * .955; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(q, 0); }
-  const g = new THREE.Group(), m = mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .05, bevelThickness: .06, bevelSegments: 2 }), M.red); g.add(m);
+  const s = new THREE.Shape(), N = 30; for (let i = 0; i <= N * 2; i++) { const a = i / N * Math.PI, q = i % 2 ? r : r * .955; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(q, 0); }
+  const g = new THREE.Group(), m = mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .05, bevelThickness: .06, bevelSegments: 1 }), M.red); g.add(m);
   const dip = mesh(new THREE.TorusGeometry(r * .66, .035, 8, 40), M.red, 0, 0, h + .06); g.add(dip); return g;     // looks along +z
 }
 const bar = (len, r, t) => {                          // a flat bar with a round end, from 0 to len along +y
   const s = new THREE.Shape(); s.moveTo(-r, 0); s.absarc(0, 0, r, Math.PI, Math.PI * 2); s.lineTo(r * .86, len); s.lineTo(-r * .86, len); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 2, curveSegments: 20 }).translate(0, 0, -t / 2).rotateY(Math.PI / 2);
+  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 1, curveSegments: 12 }).translate(0, 0, -t / 2).rotateY(Math.PI / 2);
 };
 export const JOINTS = [[1.9, -5], [3.75, -5.35], [5.6, -5.5], [7.45, -5.3], [9.3, -4.85], [11.1, -4.1], [12.6, -3]];
 function arm(M) {
@@ -167,7 +167,7 @@ function power(M, y) {
   const g = new THREE.Group(), z = -2.05; g.add(box(1.9, .62, 1.15, M.white, -4.1, y, z, .28)); g.add(box(.7, .24, .82, M.steel, -2.95, y, z, .11));
   for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(.27 - i * .015, .05, 8, 20), M.white, -5.15 - i * .16, y, z); r.rotation.y = Math.PI / 2; g.add(r); }
   const c = new THREE.CatmullRomCurve3([V(-4.9, y, z), V(-6.2, y - .1, z), V(-7.6, 1.2, z - .6), V(-8.2, .3, z - 2.4), V(-7, .22, -7.2), V(-3.6, .22, -9.4), V(1.5, .22, -11), V(9, .22, -14), V(19, .22, -17)]);
-  g.add(mesh(new THREE.TubeGeometry(c, 160, .2, 14), M.white)); return g;
+  g.add(mesh(new THREE.TubeGeometry(c, 90, .2, 9), M.white)); return g;
 }
 
 // ------------------------------------------------ put it together
@@ -182,7 +182,7 @@ export function buildRig() {
   put('under', under(M), 0, deck, 1); const b = put('board', board(M), 0, deck, 1), k = put('cooler', cooler(M), 0, deck, 1); put('ribbon', ribbon(M)); put('power', power(M, deck + .24));
   const fans = k.children[0].userData.fans, sets = new Map();
   all.updateMatrixWorld(true);
-  fans.forEach((f) => rig.attach(f));                 // the fans turn, so they stay by themselves
+  fans.forEach((f) => { f.traverse((m) => { m.castShadow = false; }); rig.attach(f); });                 // the fans turn, so they stay by themselves
   all.traverse((m) => {
     if (!m.isMesh) return;
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const n in g.attributes) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
