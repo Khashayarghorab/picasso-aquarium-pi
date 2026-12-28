@@ -22,7 +22,7 @@
   async function open3d() {
     const canvas = $('snail-3d');
     try {
-      const { start } = await import('/tank3d.js?v=9');
+      const { start } = await import('/tank3d.js?v=10');
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); $('snail-zoom').hidden = false; show3d();
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
     } catch { tank = null; canvas.remove(); flat = true; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; $('snail-flat').classList.remove('wait'); if (list.length) draw(); }

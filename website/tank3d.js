@@ -317,7 +317,7 @@ export const THINGS = {
   snail: { name: 'The snail', text: 'Picasso’s slow neighbour.' },
 };
 const LOOK = `.pin3d{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;min-height:0}
-.pin3d::after{content:"";position:absolute;inset:13px;border-radius:50%;background:#fff;border:4px solid #0f7d72;box-shadow:0 0 0 3px #ffffff73,0 2px 8px #0008;transition:transform .15s}.pin3d:hover::after{transform:scale(1.25)}.pin3d:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:50%}
+.pin3d::after{content:"";position:absolute;inset:17px;border-radius:50%;background:#fff;border:2px solid #0f7d72;box-shadow:0 0 0 1.5px #ffffff80,0 1px 5px #0008;transition:transform .15s}.pin3d:hover::after{transform:scale(1.5)}.pin3d:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:50%}
 .card3d{position:absolute;left:0;top:0;width:max-content;max-width:min(250px,80%);padding:12px 16px 13px;border-radius:14px;background:#fff;color:#0a2b33;font-size:15px;line-height:1.4;box-shadow:0 8px 26px #0007;pointer-events:none}.card3d b{display:block;font-size:17px;line-height:1.25}.card3d i{display:block;font-style:normal;font-weight:600;color:#0b6f63}.card3d:empty{display:none}
 .spots3d{position:absolute;inset:0;overflow:hidden;pointer-events:none}`;
 // things: { name: { at: () => where its point is, body: a simple shape around it, shown: () => true } }
