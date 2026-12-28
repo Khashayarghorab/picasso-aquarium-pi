@@ -538,7 +538,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
 
   const lamp = new THREE.SpotLight(0xfff4e2, 4200, 90, .75, .6, 1.7); lamp.position.set(9, 45, 3); lamp.target.position.set(3, 3, 0); lamp.castShadow = true;
   lamp.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048); lamp.shadow.bias = -.0006; lamp.shadow.normalBias = .06; lamp.shadow.camera.near = 15; lamp.shadow.camera.far = 60;
-  const fill = new THREE.DirectionalLight(0xbfdcff, .55); fill.position.set(-14, 18, 40); scene.add(lamp, lamp.target, fill, new THREE.HemisphereLight(0xcfe6ff, 0x20170f, .5));
+  const fill = new THREE.DirectionalLight(0xbfdcff, .55); fill.position.set(-14, 18, 40); const sky = new THREE.HemisphereLight(0xcfe6ff, 0x20170f, .5); scene.add(lamp, lamp.target, fill, sky);
 
   const loader = new THREE.TextureLoader(), load = (f) => { const t = loader.load(new URL(f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const table = new THREE.Mesh(new THREE.CircleGeometry(90, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a1d18, roughness: .55 })); table.position.y = -.3; table.receiveShadow = true; scene.add(table);
@@ -664,7 +664,16 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null 
   const calgary = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }), isNight = night || (() => { const h = Number(calgary.format(new Date())); return h >= 22 || h < 7; });
   let dark = isNight(), nap = dark ? 1 : 0, up = 0, look4 = 0, roll = nap;      // nap: 0 = on his round, 1 = in bed
   const DAY = THINGS.fish.text, leaf = G.extras.children[3], leafX = leaf.position.x; let drift = nap;      // at night the floating leaf drifts to the side, so that we can see him in bed
+  // The light: bright in the day, low and blue at night, like in the room of the real tank. It changes slowly.
+  const LAMP = [new THREE.Color(0xfff4e2), new THREE.Color(0x7fa6ff)], FILL = [new THREE.Color(0xbfdcff), new THREE.Color(0x86a8ff)], leaves = new Set(); [G.big, G.small].forEach((p) => p.traverse((m) => { if (m.isMesh && m.material.emissiveIntensity === .7) leaves.add(m.material); }));
+  let low3 = -1;
+  const lights = (dt) => {
+    const to = dark ? 1 : 0; if (low3 === to) return; low3 = low3 < 0 || !dt ? to : Math.abs(to - low3) < .004 ? to : low3 + (to - low3) * (1 - Math.exp(-dt * .5));
+    const mix = (a, b) => a + (b - a) * low3;
+    lamp.intensity = mix(4200, 620); lamp.color.lerpColors(...LAMP, low3); fill.intensity = mix(.55, .3); fill.color.lerpColors(...FILL, low3); sky.intensity = mix(.5, .2); scene.environmentIntensity = mix(.32, .13); leaves.forEach((m) => { m.emissiveIntensity = mix(.7, .12); });
+  };
   const moveFish = (dt) => {
+    lights(dt);
     drift += ((dark ? 1 : 0) - drift) * (1 - Math.exp(-dt * .25)); leaf.position.x = leafX + drift * 11.5;
     scared = Math.max(0, scared - dt); up = Math.max(0, up - dt); wait -= dt; look4 += dt; if (look4 > 5) { look4 = 0; dark = isNight(); }
     THINGS.fish.text = dark ? 'He sleeps on his leaf bed. His light is off from 10 pm to 7 am.' : DAY;

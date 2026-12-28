@@ -6,7 +6,7 @@
   let list = [], playing = false, tank = null, flat = false, drawn = null, got = false;
   // Until the 3D is ready: a still picture of the same 3D tank (at night, Picasso is in bed).
   const hourNow = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Edmonton', hour: '2-digit', hourCycle: 'h23' }).format(new Date())), still3d = new Image();
-  still3d.alt = ''; still3d.className = 'still3d'; still3d.src = `/photos/twin-${hourNow >= 22 || hourNow < 7 ? 'night' : 'day'}${innerWidth <= 820 ? '-square' : ''}.webp`;
+  still3d.alt = ''; still3d.className = 'still3d'; still3d.src = `/photos/twin-${hourNow >= 22 || hourNow < 7 ? 'night' : 'day'}${innerWidth <= 820 ? '-square' : ''}.webp?v=2`;
   $('snail-flat').style.display = 'none'; $('snail-map').prepend(still3d);
   const ago = (t) => { const min = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)), h = Math.round(min / 60); return min < 2 ? 'just now' : min < 60 ? min + ' minutes ago' : h === 1 ? '1 hour ago' : h + ' hours ago'; };
   // ---- 3D: it loads only when somebody scrolls near it, and rests when it is out of sight.
@@ -25,7 +25,7 @@
   async function open3d() {
     const canvas = $('snail-3d');
     try {
-      const { start } = await import('/tank3d.js?v=16');
+      const { start } = await import('/tank3d.js?v=17');
       canvas.hidden = false; tank = start(canvas, { onPlace: say, still: calm }); $('snail-flat').remove(); setTimeout(() => { still3d.classList.add('gone'); setTimeout(() => still3d.remove(), 600); }, 500); $('snail-zoom').hidden = false; show3d();
       document.querySelectorAll('#snail-zoom button').forEach((b) => b.addEventListener('click', () => tank.zoom(Number(b.dataset.zoom))));
     } catch { tank = null; canvas.remove(); still3d.remove(); $('snail-flat').style.display = ''; flat = true; $('snail-title').textContent = 'Follow the snail'; $('snail-title').nextElementSibling.textContent = 'Picasso has a slow neighbour. This is where it crawled in the last 24 hours.'; if (list.length) draw(); }
