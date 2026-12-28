@@ -726,7 +726,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
   const food = [], free = V(0, 0, 0), go3 = V(0, 0, 0), aim3 = V(0, 0, 0), dish = spots.dish; let loose = false, face = 1, home = -1, chew = 0, bites = 0, nose = 0;
   // One meal a day for each visitor. The browser remembers it, also after a refresh and on the other pages.
   const today3 = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' }); let fedOn = ''; try { fedOn = localStorage.getItem('picasso-fed') || ''; } catch {}
-  const plate = () => { const fed = fedOn === today3(); dish.disabled = fed; dish.textContent = fed ? 'He’s full. See you tomorrow!' : 'Feed Picasso'; };
+  const plate = () => { const fed = fedOn === today3(); dish.disabled = fed; dish.style.display = fed ? 'none' : ''; dish.textContent = 'Feed Picasso'; };      // after his meal the button is gone until the next day
   plate();
   function feed() {
     if (food.length || loose || fedOn === today3()) return;
@@ -736,7 +736,7 @@ export function start(canvas, { onPlace = () => {}, still = false, night = null,
     if (nap > .5) spots.say('Food? I’m awake!', 2.5);
     for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(PELLET, BROWN); m.position.set(-1.5 + 6 * Math.random(), TOP + 7 + i * 5, 8 + .7 * Math.random()); m.castShadow = true; m.userData = { v: 0, wet: false, a: Math.random() * 6 }; scene.add(m); food.push(m); }
   }
-  dish.addEventListener('click', feed); if (tray) { dish.style.cssText = 'position:static;box-shadow:none'; tray.prepend(dish); }
+  dish.addEventListener('click', feed); if (tray) { dish.style.cssText = 'position:static;box-shadow:none'; tray.prepend(dish); plate(); }
   const fall = (dt) => food.forEach((m) => {
     if (!m.userData.wet) { m.userData.v += dt * 45; m.position.y -= m.userData.v * dt; if (m.position.y <= TOP) m.userData.wet = true; }
     else m.position.y = TOP + .08 * Math.sin(clock * 2.2 + m.userData.a);
