@@ -150,7 +150,7 @@ function cave(load) {
   const stone = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2, vertexColors: true, roughness: .95, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   const out = new THREE.Mesh(shell(1, 220, 120), stone); out.castShadow = out.receiveShadow = true; g.add(out);
   g.add(new THREE.Mesh(shell(.86, 90, 50), new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1, side: THREE.DoubleSide })));
-  const simple = new THREE.Mesh(shell(1, 72, 40)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
+  const simple = new THREE.Mesh(shell(1, 54, 30)); simple.visible = false; simple.userData.place = 'cave'; g.add(simple);     // only for finding the snail
     // a thick stone edge around each hole
   const find = (h, a, b, grow) => {                  // walk to the stone surface at this place of the hole's edge
     const u = h.c[0] + Math.cos(a) * h.r[0] * grow, y = Math.max(-.6, h.c[1] + Math.sin(a) * h.r[1] * grow), v = V(0, 0, 0), d = V(0, 0, 0); let s = u / 6, q = y / 9.6;
@@ -167,7 +167,8 @@ function cave(load) {
     for (let i = 0; i < p.count; i++) { const k = .24 * noise(p.getX(i) * .9 + 3, p.getY(i) * .9, p.getZ(i) * .9) + .12 * noise(p.getX(i) * 4, p.getY(i) * 4, p.getZ(i) * 4); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k); col.push(.86, .84, .72); }
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, uv.getY(i) * .16);
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, stone); m.castShadow = true; m.userData.place = 'cave'; g.add(m);
+    const m = new THREE.Mesh(geo, stone); m.castShadow = true; g.add(m);
+    const rough = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 44, .58, 6, true)); rough.visible = false; rough.userData.place = 'cave'; g.add(rough);     // only for finding the snail
   });
   g.position.copy(CAVE); return g;
 }
@@ -341,7 +342,7 @@ function finder(solids) {
   const outside = (hit, dir) => hit && normal(hit, dir).dot(V(hit.point.x - CAVE.x, (hit.point.y - CAVE.y) * .5, hit.point.z - CAVE.z)) > 0;      // not the inner side, seen through a hole
   const cave = (px, py, far) => {                      // look around this place of the picture for the nearest stone
     const [x, y] = toModel(px, py);
-    for (let r = 0; r <= far; r += 3) for (let k = 0, N = r ? Math.ceil(r * 1.6) : 1; k < N; k++) {
+    for (let r = 0; r <= far; r += 5) for (let k = 0, N = r ? 14 : 1; k < N; k++) {
       const a = k / N * Math.PI * 2, dir = aim(x + Math.cos(a) * r, y + Math.sin(a) * r); ray.set(e.o, dir); const hit = ray.intersectObjects(stone, false)[0];
       if (outside(hit, dir) && hit.point.y > ground(hit.point.x, hit.point.z)) return { place: 'cave', p: hit.point.clone(), n: normal(hit, dir) };
     }
@@ -361,6 +362,11 @@ function finder(solids) {
     return { place, p, n };
   };
   find.cave = cave;
+  find.skin = (p) => {
+    const out = V(p.x - CAVE.x, 0, p.z - CAVE.z), r = out.length(); if (r < .3 || r > 6.5 || p.y > 13) return null;
+    const dir = out.normalize().negate(); ray.set(p.clone().addScaledVector(dir, -12), dir); const hit = ray.intersectObjects(stone, false)[0], deep = hit ? hit.distance - 12 : 0;
+    return hit && deep < -.45 && deep > -2.6 ? { p: hit.point.clone(), n: normal(hit, dir) } : null;
+  };
   find.edge = (h, a) => {                              // a point on the stone edge around a hole
     const H = HOLES[h], u = H.c[0] + Math.cos(a) * H.r[0] * 1.08, y = H.c[1] + Math.sin(a) * H.r[1] * 1.08, side = h === 0 ? V(0, 0, 1) : V(h === 1 ? 1 : -1, 0, 0), dir = side.clone().negate();
     const from = V(h ? 0 : u, y, h ? u : 0).add(CAVE).addScaledVector(side, 14); from.y = Math.max(from.y, ground(h ? CAVE.x + side.x * 5 : from.x, h ? from.z : CAVE.z + 5) + .15);
@@ -378,7 +384,8 @@ function realPath(list, find) {
     for (let k = 1; k <= N; k++) {
       const f = k / N, x = a[1] + (b[1] - a[1]) * f, y = a[2] + (b[2] - a[2]) * f; let q = find(x, y, f < .5 ? a[3] : b[3]);
       // It cannot step from the cave to the glass or the filter behind it: then it is still on the edge of the cave.
-      if (!lost && on === 'cave' && ['back', 'filter', 'side'].includes(q.place)) q = find.cave(x, y, 45) || q;
+      // Beside the cave the picture is dark, so a snail there is on its edge and not on the filter.
+      if (q.place === 'filter' || (!lost && on === 'cave' && ['back', 'side'].includes(q.place))) q = find.cave(x, y, 45) || q;
       on = q.place; out.push({ time: a[0] + (b[0] - a[0]) * f, ...q });
     }
   });
@@ -425,8 +432,10 @@ function aroundHoles(list, find) {
     }
     put(edge[1]);
   }
-  const smooth = []; out.forEach((b, i) => { const a = out[i - 1], N = a ? Math.ceil(a.p.distanceTo(b.p) / .8) : 1; for (let k = 1; k < N; k++) smooth.push({ ...b, p: a.p.clone().lerp(b.p, k / N) }); smooth.push(b); });
-  return smooth;
+  const fill = (l) => l.flatMap((b, i) => { const a = l[i - 1], N = a ? Math.ceil(a.p.distanceTo(b.p) / .8) : 1, more = []; for (let k = 1; k < N; k++) more.push({ ...b, p: a.p.clone().lerp(b.p, k / N), n: a.n.clone().lerp(b.n, k / N).normalize() }); return [...more, b]; });
+  // Last check: a point that is still inside the hollow cave goes out to the stone.
+  const skin = (l) => { l.forEach((q) => { if (q.place === 'cave' || q.place === 'gap') { const e = find.skin(q.p); if (e) Object.assign(q, e); } }); return l; };
+  return fill(skin(fill(skin(fill(out)))));
 }
 const dotSize = (q, i) => (q.place !== 'gap' ? 1 : i % 3 ? 0 : .6);       // small, few dots where nobody saw it
 // ------------------------------------------------ put it together
