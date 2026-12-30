@@ -31,6 +31,7 @@ Test without the camera:
   python3 picasso_live.py --preview photo.jpg out.jpg "Some text"
 """
 import json
+import math
 import os
 import random
 import secrets
@@ -202,6 +203,8 @@ class FishFinder:
     IGNORE_TOP = float(os.environ.get('FISH_IGNORE_TOP', '0.18'))  # water surface and light bar: ignore for movement
     MIN_Y = 16          # colour: ignore very dark pixels (dark pebbles, shadows)
     SHAPE = .35         # shape: how much darker than the learned tank
+    SHAPE_DROP = 12     # shape: and at least this many steps darker. A black wall is never a fish, only noise
+    STUCK = 240         # seconds: found at exactly one point for so long? Then it is a thing, not Picasso
     MIN_SHAPE = 50      # shape: dark pixels needed in an 11x11 box (121)
     MIN_PIXELS = 9      # colour: coloured pixels needed in a 7x7 box
     MIN_MOVING = 14     # movement: moving pixels needed in a 7x7 box
@@ -219,6 +222,7 @@ class FishFinder:
         self.last_mask = None
         self.last_seen = None
         self.last_colour = -1e9
+        self.anchor, self.anchor_since, self.anchor_seen = None, 0, 0
 
     @staticmethod
     def _densest(mask, k=7):
@@ -271,7 +275,7 @@ class FishFinder:
             self.tank_y = yf.copy()
         want = self.tank_y * ((np.median(yf) + 3) / (np.median(self.tank_y) + 3))
         darker = (want - yf) / (want + 6)
-        shape = (darker > self.SHAPE) & (want > 10)
+        shape = (darker > self.SHAPE) & (want > 10) & (want - yf > self.SHAPE_DROP)
         shape[: int(h * .05)] = False
         if (np.abs(darker) > self.SHAPE).mean() > .3:       # the light changed: learn the tank again
             self.tank_y = yf.copy()
@@ -315,6 +319,18 @@ class FishFinder:
                 n, cy, cx = self._densest(moving & near)
                 if n >= self.MIN_MOVING:
                     found, spot, how = True, self._centre(moving & near, cy, cx), 'moving'
+        if found:
+            # Even a resting fish moves a little. A place that never moves at all is a shadow, a
+            # reflection or a new thing in the tank: learn it as part of the tank, and forget it.
+            if self.anchor is None or now - self.anchor_seen > 60 or math.hypot(spot[0] - self.anchor[0], spot[1] - self.anchor[1]) > 14:
+                self.anchor, self.anchor_since = spot, now
+            self.anchor_seen = now
+            if now - self.anchor_since > self.STUCK:
+                cx, cy = int(spot[0] / SCALE), int(spot[1] / SCALE)
+                box = np.s_[max(cy - 14, 0):cy + 15, max(cx - 18, 0):cx + 19]
+                self.tank_u[box], self.tank_v[box], self.tank_y[box], self.bg[box] = u[box], v[box], yf[box], yf[box]
+                log(f'not Picasso: something that never moves at {spot[0]:.0f}, {spot[1]:.0f} (found by {how})')
+                self.anchor, self.hits, self.pos, self.last_seen, found = None, [], None, None, False
         self.hits = (self.hits + [found])[-5:]
         if found and sum(self.hits) >= 3:
             self.pos, self.how, self.seen_at = spot, how, now
