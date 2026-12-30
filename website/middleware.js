@@ -326,6 +326,14 @@ async function tankApi(request) {
   const day = picassoDay();
   const parse = (x) => { try { return JSON.parse(x) || {}; } catch { return {}; } };
   const clean = (o) => ({ cells: Array.from({ length: CELLS }, (_, i) => Number(o?.cells?.[i]) || 0), checks: Number(o?.checks) || 0 });
+  // Not Picasso: the black wall in the top right corner (part 31), and any part with far more than all the parts around it. A real fish also passes the places beside it.
+  // The saved numbers stay as they are, only the shown ones are corrected.
+  const WALL = 31;
+  const tidy = (o) => {
+    const c = clean(o), all = c.cells.reduce((a, b) => a + b, 0);
+    const around = (i) => { let m = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const a = i % 16 + x, b = Math.floor(i / 16) + y; if ((x || y) && a >= 0 && a < 16 && b >= 0 && b < 12) m = Math.max(m, c.cells[b * 16 + a]); } return m; };
+    return { cells: c.cells.map((n, i) => { const m = around(i); return n > m && (i === WALL || (n > 40 && n > all * .02 && n > m * 5)) ? m : n; }), checks: c.checks };
+  };
   // The snail: [seconds, x, y] on a 640 x 480 picture, and a 1 at the end when it was on the front glass. Shown: the last day, or at least the last place.
   const point = (p) => Array.isArray(p) && (p.length === 3 || (p.length === 4 && p[3] === 1)) && p.every(Number.isInteger) && p[1] >= 0 && p[1] <= 640 && p[2] >= 0 && p[2] <= 480;
   const trail = (list) => { const l = Array.isArray(list) ? list.filter(point) : [], t = Date.now() / 1000 - 86400, d = l.filter((p) => p[0] > t); return d.length ? d : l.slice(-1); };
@@ -341,13 +349,13 @@ async function tankApi(request) {
       if (one !== null) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(one)) return json({ error: 'bad_request' }, 400);
         const [res, fish] = await run([['HGET', DAYS, one], ['HGET', FISH, one]]);
-        return json({ ready: true, day: one, snail: points(res?.result), fish: clean(parse(fish?.result)) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+        return json({ ready: true, day: one, snail: points(res?.result), fish: tidy(parse(fish?.result)) }, 200, { 'Cache-Control': 'public, s-maxage=60' });
       }
       const [res, names, fish, far] = await run([['GET', 'tank:map2'], ['HKEYS', DAYS], ['HKEYS', FISH], ['HGETALL', TRIPS]]), saved = parse(res?.result);
       const flat = Array.isArray(far?.result) ? far.result : [], trips = {};     // how far the snail crawled each day, in pixels
       for (let i = 0; i + 1 < flat.length; i += 2) if (Number(flat[i + 1]) > 0) trips[flat[i]] = Number(flat[i + 1]);
       const sorted = (r) => (Array.isArray(r?.result) ? r.result : []).sort();
-      return json({ ready: true, day, days: sorted(names), fishDays: sorted(fish), today: clean(saved.day === day ? saved.today : null), all: clean(saved.all), snail: trail(saved.snail), trips }, 200, { 'Cache-Control': 'public, s-maxage=60' });
+      return json({ ready: true, day, days: sorted(names), fishDays: sorted(fish), today: tidy(saved.day === day ? saved.today : null), all: tidy(saved.all), snail: trail(saved.snail), trips }, 200, { 'Cache-Control': 'public, s-maxage=60' });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const raw = await request.text();
